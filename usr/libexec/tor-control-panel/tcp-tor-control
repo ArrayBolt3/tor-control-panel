@@ -24,6 +24,9 @@ case "${state_arg}" in
       /usr/bin/systemctl --no-pager reload tor@default
       ;;
    'restart')
+      ## Older logs need wiped so tools can get the most recent Tor restart's
+      ## logs easily.
+      safe-rm -f -- /run/tor/log || true
       /usr/bin/systemctl --no-pager restart tor@default
       ;;
    'stop')
