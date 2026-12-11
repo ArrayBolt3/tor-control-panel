@@ -115,4 +115,8 @@ if [ -n "${proxy_config_str}" ]; then
   fi
 fi
 
-curl --globoff --silent "${curl_extra_arg_list[@]}" -- "${network_test_url}"
+if ! curl.anondist-orig --globoff --silent "${curl_extra_arg_list[@]}" \
+  -- "${network_test_url}"; then
+  printf '%s\n' "ERROR: Could not contact '${network_test_url}', no Internet connection?"
+  exit 1
+fi

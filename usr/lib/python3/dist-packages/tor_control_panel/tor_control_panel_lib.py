@@ -104,6 +104,12 @@ tcpl_clearnet_dns_bridge_type_list: list[str] = [
     "snowflake",
     "meek_lite",
 ]
+tcpl_bridge_human_readable_dict: dict[str, str] = {
+    "obfs4": "obfs4",
+    "webtunnel": "Webtunnel",
+    "snowflake": "Snowflake",
+    "meek_lite": "Meek",
+}
 tcpl_proxy_type_list: list[str] = [
     tcpl_proxy_type_none_str,
     "HTTP / HTTPS",
@@ -886,6 +892,9 @@ def tcpl_validate_bridge_lines(bridge_line_list: list[str]) -> str | None:
     Checks if all bridge lines are valid. Returns None if so, or an error
     message to display to the end user if not.
     """
+
+    if len(bridge_line_list) == 1 and bridge_line_list[0] == "":
+        return "No bridge lines were provided!"
 
     for bridge_line in bridge_line_list:
         bridge_bit_list: list[str] = bridge_line.split(" ")

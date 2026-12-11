@@ -69,6 +69,7 @@ from .tor_control_panel_lib import (
     tcpl_validate_bridge_lines,
     tcpl_clean_up_bridge_lines_str,
     tcpl_adjust_etc_resolv_conf,
+    tcpl_bridge_human_readable_dict,
 )
 from .tor_control_panel_privlib import (
     TcpProxyConfigWidget,
@@ -1044,10 +1045,10 @@ class ReadyToConnectPage(BasicModePage):
         self.torrc_contents: str = tcpl_gen_torrc_contents(tor_conf_info)
         bridge_info_str: str = "No bridges will be used."
         if len(tor_conf_info.bridge_type_set) == 1:
-            bridge_info_str = (
-                f"<b>{list(tor_conf_info.bridge_type_set)[0]}</b> "
-                + "bridges will be used."
-            )
+            bridge_info_str = f"""<b>{
+tcpl_bridge_human_readable_dict[
+    list(tor_conf_info.bridge_type_set)[0]
+]}</b> bridges will be used."""
         elif len(tor_conf_info.bridge_type_set) > 1:
             bridge_info_str = "<b>Multiple bridge types</b> will be used."
         proxy_info_str: str = "No proxy will be used."
@@ -1139,25 +1140,11 @@ class ConfigureBridgesPage(BasicModePage):
         super().__init__(parent)
         self.set_page_title("Configure Bridges")
 
-        self.contents_scroll_area: QScrollArea = QScrollArea()
-        self.contents_scroll_area.setWidgetResizable(True)
-        self.contents_scroll_area.setFrameStyle(QFrame.Shape.NoFrame)
-        self.contents_scroll_area.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        self.contents_scroll_area: QScrollArea
+        self.contents_layout: QVBoxLayout
+        self.contents_scroll_area, self.contents_layout = (
+            create_scroll_container()
         )
-        self.contents_scroll_area.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOn
-        )
-        self.contents_widget: QWidget = QWidget()
-        self.contents_widget.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.contents_widget.setContentsMargins(0, 0, 0, 0)
-        self.contents_layout: QVBoxLayout = QVBoxLayout()
-        self.contents_layout.setSizeConstraint(
-            QLayout.SizeConstraint.SetMinAndMaxSize
-        )
-        self.contents_layout.setContentsMargins(0, 0, 4, 0)
 
         self.configure_bridges_label: QLabel = QLabel(
             """\
@@ -1234,7 +1221,7 @@ private bridges.</p>""",
             QIcon.fromTheme("network-wired-symbolic"), " Use Meek"
         )
         self.use_meek_button.clicked.connect(
-            functools.partial(self.builtinBridgeClicked.emit, "meek")
+            functools.partial(self.builtinBridgeClicked.emit, "meek_lite")
         )
         self.meek_frame: QFrame = self.__create_bridge_frame(
             "Meek",
@@ -1262,8 +1249,6 @@ and Webtunnel are completely unusable and Meek is too slow.</p>""",
         )
         self.contents_layout.addWidget(self.snowflake_frame)
         self.contents_layout.addStretch()
-        self.contents_widget.setLayout(self.contents_layout)
-        self.contents_scroll_area.setWidget(self.contents_widget)
         self.widget_layout.addWidget(self.contents_scroll_area)
 
         self.populate_button_bar([], -1, True)
@@ -1306,11 +1291,22 @@ class ConfigurePrivateBridgesPage(BasicModePage):
     Allows the user to configure bridges from BridgesDB or similar.
     """
 
-    continueClicked = pyqtSignal(str)
+    continueClicked = pyqtSignal(str, str)
 
     def __init__(self, bridge_type: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.set_page_title("Configure Private Bridges")
+
+        ## This is stored and passed around so this page can be restored
+        ## properly if a user configures private bridges, then clicks "Back"
+        ## on the "Ready to Connect" page.
+        self.orig_bridge_type: str = bridge_type
+
+        self.contents_scroll_area: QScrollArea
+        self.contents_layout: QVBoxLayout
+        self.contents_scroll_area, self.contents_layout = (
+            create_scroll_container()
+        )
 
         self.top_label: QLabel = QLabel(
             """\
@@ -1319,7 +1315,7 @@ info from the Tor Project:</p>
 """
         )
         self.top_label.setWordWrap(True)
-        self.widget_layout.addWidget(self.top_label)
+        self.contents_layout.addWidget(self.top_label)
 
         self.bridgesdb_label: QLabel = QLabel(
             f"""\
@@ -1334,11 +1330,12 @@ info from the Tor Project:</p>
 </ol>"""
         )
         self.bridgesdb_label.setWordWrap(True)
+        self.bridgesdb_label.linkActivated.connect(tcp_open_link_maybe)
         self.bridgesdb_expander: ExpanderWidget = ExpanderWidget(
             "Get bridge info from a web page (easiest)",
             self.bridgesdb_label,
         )
-        self.widget_layout.addWidget(self.bridgesdb_expander)
+        self.contents_layout.addWidget(self.bridgesdb_expander)
 
         ## TODO: Is there any way to request Webtunnel bridges over email?
         self.bridges_email_label: QLabel = QLabel(
@@ -1359,7 +1356,7 @@ info from the Tor Project:</p>
         self.bridges_email_expander: ExpanderWidget = ExpanderWidget(
             "Get bridge info via email", self.bridges_email_label
         )
-        self.widget_layout.addWidget(self.bridges_email_expander)
+        self.contents_layout.addWidget(self.bridges_email_expander)
 
         self.bottom_label: QLabel = QLabel(
             """\
@@ -1367,10 +1364,11 @@ info from the Tor Project:</p>
 "Continue".</p>"""
         )
         self.bottom_label.setWordWrap(True)
-        self.widget_layout.addWidget(self.bottom_label)
+        self.contents_layout.addWidget(self.bottom_label)
 
         self.bridge_lines_edit: QPlainTextEdit = QPlainTextEdit()
-        self.widget_layout.addWidget(self.bridge_lines_edit)
+        self.contents_layout.addWidget(self.bridge_lines_edit)
+        self.widget_layout.addWidget(self.contents_scroll_area)
 
         self.continue_button: QPushButton = QPushButton(
             QIcon.fromTheme("go-next-symbolic"), " Continue"
@@ -1396,7 +1394,14 @@ info from the Tor Project:</p>
             return
         ## Ideally we would emit the string list, but PyQt might not handle
         ## Python lists in signal emissions very well.
-        self.continueClicked.emit(bridge_lines_str)
+        self.continueClicked.emit(self.orig_bridge_type, bridge_lines_str)
+
+    def populate_bridge_lines(self, bridge_lines_str: str) -> None:
+        """
+        Places the provided bridge lines string into the line editor.
+        """
+
+        self.bridge_lines_edit.setPlainText(bridge_lines_str)
 
 
 class TorDisabledPage(BasicModePage):
@@ -1447,7 +1452,7 @@ class ConnectingToTorPage(BasicModePage):
 
         self.status_layout: QHBoxLayout = QHBoxLayout()
         self.status_widget: QWidget = QWidget()
-        self.status_widget.setMinimumWidth(300)
+        self.status_widget.setMinimumWidth(500)
         self.status_widget_layout: QVBoxLayout = QVBoxLayout()
         self.status_label_layout: QHBoxLayout = QHBoxLayout()
 
@@ -1459,6 +1464,7 @@ class ConnectingToTorPage(BasicModePage):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.status_label_layout.addWidget(self.preparing_label)
+        self.status_label_layout.setStretch(0, 1)
 
         self.connecting_label: QLabel = QLabel("Connecting")
         self.connecting_label.setSizePolicy(
@@ -1468,20 +1474,33 @@ class ConnectingToTorPage(BasicModePage):
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         )
         self.status_label_layout.addWidget(self.connecting_label)
+        self.status_label_layout.setStretch(1, 2)
 
         self.setting_up_label: QLabel = QLabel("Setting up")
         self.setting_up_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         self.setting_up_label.setAlignment(
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         )
         self.status_label_layout.addWidget(self.setting_up_label)
+        self.status_label_layout.setStretch(2, 2)
+
+        self.connected_label: QLabel = QLabel("Connected")
+        self.connected_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        self.connected_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.status_label_layout.addWidget(self.connected_label)
         self.status_widget_layout.addLayout(self.status_label_layout)
+        self.status_widget_layout.setStretch(3, 1)
 
         self.progress_step_bar: TcpProgressStepBar = TcpProgressStepBar(
             [
                 TcpProgressStepState.IN_PROGRESS,
+                TcpProgressStepState.DORMANT,
                 TcpProgressStepState.DORMANT,
                 TcpProgressStepState.DORMANT,
             ],
@@ -1494,9 +1513,6 @@ class ConnectingToTorPage(BasicModePage):
         self.elapsed_time_label: QLabel = QLabel()
         self.elapsed_time_label.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        )
-        self.elapsed_time_label.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         self.timer_info_layout.addWidget(self.elapsed_time_label, 0, 0, 1, 1)
 
@@ -1558,6 +1574,7 @@ class ConnectingToTorPage(BasicModePage):
         self.bootstrap_progress: QProgressBar = QProgressBar()
         self.bootstrap_progress.setMinimum(0)
         self.bootstrap_progress.setMaximum(100)
+        self.bootstrap_progress.setValue(0)
         self.technical_details_layout.addWidget(self.bootstrap_progress)
 
         self.log_view_widget: QPlainTextEdit = QPlainTextEdit()
@@ -1602,6 +1619,7 @@ class ConnectingToTorPage(BasicModePage):
         self.track_timer.timeout.connect(self.timer_tick)
         self.track_timer.start()
 
+        # pylint: disable=duplicate-code
         self.tor_monitor: TcpTorMonitor = TcpTorMonitor()
         self.tor_monitor.torActiveChanged.connect(self.tor_active_changed)
         self.tor_monitor.torBootstrapChanged.connect(
@@ -1823,6 +1841,9 @@ class ConnectingToTorPage(BasicModePage):
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
                 )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
+                )
                 self.progress_step_bar.set_active_step(0)
                 self.tor_blocked_label.setText(
                     self.get_blocked_text(TorBlockedState.UNKNOWN)
@@ -1841,6 +1862,9 @@ class ConnectingToTorPage(BasicModePage):
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(0)
                 self.tor_blocked_label.setText(
@@ -1862,6 +1886,9 @@ to see what happens.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(3)
                 self.step_timeout_label.setVisible(False)
@@ -1885,6 +1912,9 @@ to see what happens.</p>"""
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
                 )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
+                )
                 self.progress_step_bar.set_active_step(1)
                 self.tor_blocked_label.setText(
                     self.get_blocked_text(TorBlockedState.UNKNOWN)
@@ -1902,6 +1932,9 @@ to see what happens.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(1)
                 self.tor_blocked_label.setText(
@@ -1925,6 +1958,9 @@ continue waiting to see what happens.</p>"""
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
                 )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
+                )
                 self.progress_step_bar.set_active_step(1)
                 self.tor_blocked_label.setText(
                     self.get_blocked_text(TorBlockedState.LIKELY)
@@ -1946,6 +1982,9 @@ bridges, or continue waiting to see what happens.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.DORMANT
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(3)
                 self.step_timeout_label.setVisible(False)
@@ -1971,6 +2010,9 @@ disable Tor.</p>"""
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.IN_PROGRESS
                 )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
+                )
                 self.progress_step_bar.set_active_step(2)
                 self.tor_blocked_label.setText(
                     self.get_blocked_text(TorBlockedState.NO)
@@ -1989,6 +2031,9 @@ disable Tor.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.WARNING
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(2)
                 self.tor_blocked_label.setText(
@@ -2011,6 +2056,9 @@ wait...</p>"""
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.WARNING
                 )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
+                )
                 self.progress_step_bar.set_active_step(2)
                 self.tor_blocked_label.setText(
                     self.get_blocked_text(TorBlockedState.NO)
@@ -2032,6 +2080,9 @@ different bridges, or continue waiting to see what happens.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.ERROR
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.DORMANT
                 )
                 self.progress_step_bar.set_active_step(3)
                 self.step_timeout_label.setVisible(False)
@@ -2057,6 +2108,9 @@ malicious. Go to the "Configure Bridges" page to work around this.</p>"""
                 )
                 self.progress_step_bar.set_step_state(
                     2, TcpProgressStepState.COMPLETED
+                )
+                self.progress_step_bar.set_step_state(
+                    3, TcpProgressStepState.COMPLETED
                 )
                 self.progress_step_bar.set_active_step(3)
                 self.step_timeout_label.setVisible(False)
@@ -2423,7 +2477,11 @@ class BasicModeDialog(QDialog):
         )
         self.switch_page(ready_to_connect_page)
 
-    def show_configure_private_bridges_page(self, bridge_type: str) -> None:
+    def show_configure_private_bridges_page(
+        self,
+        bridge_type: str,
+        bridge_lines_maybe: str | None = None,
+    ) -> None:
         """
         Creates and displays the "Configure Private Bridges" page.
         """
@@ -2431,6 +2489,10 @@ class BasicModeDialog(QDialog):
         configure_private_bridges_page: ConfigurePrivateBridgesPage = (
             ConfigurePrivateBridgesPage(bridge_type)
         )
+        if bridge_lines_maybe is not None:
+            configure_private_bridges_page.populate_bridge_lines(
+                bridge_lines_maybe
+            )
         configure_private_bridges_page.backClicked.connect(
             self.show_configure_bridges_page
         )
@@ -2440,7 +2502,7 @@ class BasicModeDialog(QDialog):
         self.switch_page(configure_private_bridges_page)
 
     def show_private_bridges_ready_to_connect_page(
-        self, bridge_lines_str: str
+        self, orig_bridge_type: str, bridge_lines_str: str
     ) -> None:
         """
         Creates and displays the "Ready to Connect" page after the user has
@@ -2470,7 +2532,11 @@ class BasicModeDialog(QDialog):
 
         ready_to_connect_page: ReadyToConnectPage = ReadyToConnectPage()
         ready_to_connect_page.backClicked.connect(
-            self.show_configure_bridges_page
+            functools.partial(
+                self.show_configure_private_bridges_page,
+                orig_bridge_type,
+                bridge_lines_maybe=bridge_lines_str,
+            )
         )
         ready_to_connect_page.connectClicked.connect(
             functools.partial(
@@ -2533,3 +2599,31 @@ def collapse_spacer_and_fix_view_scroll(
 
     resize_spacer(layout, spacer, False)
     view.moveCursor(QTextCursor.MoveOperation.End)
+
+
+def create_scroll_container() -> tuple[QScrollArea, QVBoxLayout]:
+    """
+    Returns a scroll area widget set up for vertical scrolling, and a layout
+    items can be added to in order to place them in the scroll area.
+    """
+
+    contents_scroll_area: QScrollArea = QScrollArea()
+    contents_scroll_area.setWidgetResizable(True)
+    contents_scroll_area.setFrameStyle(QFrame.Shape.NoFrame)
+    contents_scroll_area.setHorizontalScrollBarPolicy(
+        Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    )
+    contents_scroll_area.setVerticalScrollBarPolicy(
+        Qt.ScrollBarPolicy.ScrollBarAlwaysOn
+    )
+    contents_widget: QWidget = QWidget()
+    contents_widget.setSizePolicy(
+        QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+    )
+    contents_widget.setContentsMargins(0, 0, 0, 0)
+    contents_layout: QVBoxLayout = QVBoxLayout()
+    contents_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
+    contents_layout.setContentsMargins(0, 0, 4, 0)
+    contents_widget.setLayout(contents_layout)
+    contents_scroll_area.setWidget(contents_widget)
+    return contents_scroll_area, contents_layout

@@ -224,8 +224,10 @@ def main() -> NoReturn:
                     + "either '--basic' (default) or '--expert'",
                     file=sys.stderr,
                 )
+                sys.exit(1)
 
     app: QApplication = QApplication(sys.argv)
+    app.setDesktopFileName("tor-control-panel-basic")
     app.setQuitOnLastWindowClosed(False)
 
     signal.signal(signal.SIGINT, signal_handler)

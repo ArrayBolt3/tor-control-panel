@@ -87,7 +87,6 @@ else:
         "share/tor-control-panel",
     )
 tcp_base_icon_path: Path = Path(tcp_base_path, "icons")
-tcp_onion_icon_path: Path = Path(tcp_base_icon_path, "onion.png")
 tcp_arrowhead_down_icon_path: Path = Path(
     tcp_base_icon_path, "arrowhead-down.svg"
 )
@@ -711,7 +710,7 @@ def tcp_show_bridge_validate_error(parent: QWidget, bridge_error: str) -> None:
         parent,
         tcp_window_title,
         f"""\
-<p>ERROR: A provided custom bridge line is invalid! Details:</p>
+<p>ERROR: Custom bridge configuration is invalid! Details:</p>
 <blockquote><pre>{bridge_error}</pre></blockquote>""",
     )
 
@@ -816,7 +815,7 @@ def tcp_open_link_maybe(link: str, parent: QWidget | None = None) -> None:
             tcp_window_title,
             f"""\
 <p>INFO: Whonix-Gateway cannot open links. Copy or type the following URL \
-into a web browser on a Whonix-Workstation machine:</p>
+into a web browser on the host or in a Whonix-Workstation machine:</p>
 <b>{link}</b>""",
         )
     else:

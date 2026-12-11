@@ -73,6 +73,7 @@ from .tor_control_panel_lib import (
     tcpl_validate_bridge_lines,
     tcpl_get_default_bridges_for_type,
     tcpl_clean_up_bridge_lines_str,
+    tcpl_bridge_human_readable_dict,
 )
 from .tor_control_panel_privlib import (
     TcpProxyConfigWidget,
@@ -82,7 +83,6 @@ from .tor_control_panel_privlib import (
     tcp_parse_torrc,
     tcp_stop_tor,
     tcp_get_tor_journal_logs,
-    tcp_onion_icon_path,
     tcp_create_proxy_type_combo_box,
     tcp_validate_and_extract_proxy_config,
     tcp_show_bridge_validate_error,
@@ -281,7 +281,9 @@ class ExpertModeDialog(QDialog):
         self.bridges_type_combo_box.addItem(tcpl_bridge_type_list[0])
         self.bridges_type_combo_box.insertSeparator(1)
         for bridge_type_str in tcpl_bridge_type_list[1:-1]:
-            self.bridges_type_combo_box.addItem(bridge_type_str)
+            self.bridges_type_combo_box.addItem(
+                tcpl_bridge_human_readable_dict[bridge_type_str]
+            )
         self.bridges_type_combo_box.insertSeparator(
             self.bridges_type_combo_box.count()
         )
@@ -487,7 +489,7 @@ class ExpertModeDialog(QDialog):
         self.onion_circuits_frame_layout: QVBoxLayout = QVBoxLayout()
         self.onion_circuits_button_layout: QHBoxLayout = QHBoxLayout()
         self.onion_circuits_button: QPushButton = QPushButton(
-            QIcon(str(tcp_onion_icon_path)), " Onion Circuits"
+            QIcon.fromTheme("tor-control-panel"), " Onion Circuits"
         )
         self.onion_circuits_button.clicked.connect(self.show_onion_circuits)
         self.onion_circuits_button_layout.addWidget(self.onion_circuits_button)
@@ -721,8 +723,12 @@ is clicked or when a new log or file is selected.</i>"""
         else:
             if len(self.tor_conf_info.bridge_type_set) == 1:
                 bridge_type: str = list(self.tor_conf_info.bridge_type_set)[0]
-                self.bridges_type_label.setText(bridge_type)
-                self.bridges_type_combo_box.setCurrentText(bridge_type)
+                self.bridges_type_label.setText(
+                    tcpl_bridge_human_readable_dict[bridge_type]
+                )
+                self.bridges_type_combo_box.setCurrentText(
+                    tcpl_bridge_human_readable_dict[bridge_type]
+                )
             else:
                 self.bridges_type_label.setText(tcpl_bridge_type_custom_str)
                 self.bridges_type_combo_box.setCurrentText(
