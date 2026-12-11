@@ -94,6 +94,7 @@ from .tor_control_panel_privlib import (
     tcp_load_default_bridges_or_die,
     tcp_show_bridge_validate_error,
     tcp_show_dns_adjust_error,
+    tcp_get_tor_journal_logs,
 )
 
 
@@ -497,7 +498,6 @@ Expert Mode" button below. Otherwise, click "Continue".</p>"""
         )
         self.welcome_text_label.setWordWrap(True)
         self.widget_layout.addWidget(self.welcome_text_label)
-        self.widget_layout.addStretch()
 
         ## These widgets are made unconditionally so there is no risk of them
         ## being used when they aren't defined.
@@ -515,15 +515,22 @@ button below. This will make Tor Control Panel delete any existing proxy
 settings when saving Tor configuration later.</p>"""
         )
         self.proxy_warning_label.setWordWrap(True)
+        self.clear_proxy_settings_layout: QHBoxLayout = QHBoxLayout()
         self.clear_proxy_settings_button: QPushButton = QPushButton(
             QIcon.fromTheme("edit-clear"), " Forget Proxy Settings"
         )
         self.clear_proxy_settings_button.clicked.connect(
             self.forget_proxy_settings
         )
+        self.clear_proxy_settings_layout.addWidget(
+            self.clear_proxy_settings_button
+        )
+        self.clear_proxy_settings_layout.addStretch()
         if tor_conf_info.proxy_type is not None:
             self.widget_layout.addWidget(self.proxy_warning_label)
-            self.widget_layout.addWidget(self.clear_proxy_settings_button)
+            self.widget_layout.addLayout(self.clear_proxy_settings_layout)
+
+        self.widget_layout.addStretch()
 
         self.switch_button: QPushButton = QPushButton(
             QIcon.fromTheme("system-switch-user-symbolic"),
@@ -1673,6 +1680,7 @@ class ConnectingToTorPage(BasicModePage):
 
         self.connect_state = TorConnectState.DIED_PREPARING
         self.append_log_line(error_str.strip())
+        self.append_log_line(tcp_get_tor_journal_logs(self))
         self.sync_ui_state()
 
     def append_log_line(self, log_line: str) -> None:
@@ -2543,6 +2551,7 @@ class BasicModeDialog(QDialog):
                 self.connect_to_tor,
                 return_page=functools.partial(
                     self.show_private_bridges_ready_to_connect_page,
+                    orig_bridge_type,
                     bridge_lines_str,
                 ),
             )
