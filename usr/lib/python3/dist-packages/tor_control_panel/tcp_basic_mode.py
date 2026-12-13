@@ -69,7 +69,10 @@ from .tor_control_panel_lib import (
     tcpl_validate_bridge_lines,
     tcpl_clean_up_bridge_lines_str,
     tcpl_adjust_etc_resolv_conf,
-    tcpl_bridge_human_readable_dict,
+    tcpl_bridge_name_dict,
+    tcpl_proxy_type_http_str,
+    tcpl_proxy_type_socks4_str,
+    tcpl_proxy_type_socks5_str,
 )
 from .tor_control_panel_privlib import (
     TcpProxyConfigWidget,
@@ -79,8 +82,10 @@ from .tor_control_panel_privlib import (
     TcpTorRestarter,
     tcp_window_title,
     tcp_get_tor_journal_logs,
-    tcp_arrowhead_right_icon_path,
-    tcp_arrowhead_down_icon_path,
+    tcp_light_arrowhead_right_icon_path,
+    tcp_dark_arrowhead_right_icon_path,
+    tcp_light_arrowhead_down_icon_path,
+    tcp_dark_arrowhead_down_icon_path,
     tcp_create_proxy_type_combo_box,
     tcp_parse_torrc,
     tcp_validate_and_extract_proxy_config,
@@ -94,7 +99,7 @@ from .tor_control_panel_privlib import (
     tcp_load_default_bridges_or_die,
     tcp_show_bridge_validate_error,
     tcp_show_dns_adjust_error,
-    tcp_get_tor_journal_logs,
+    tcp_monospace_font,
 )
 
 
@@ -150,11 +155,11 @@ class InternetConnectionChecker(QObject):
         assert tor_conf_info is not None
         if tor_conf_info.proxy_type is not None:
             proxy_config_str: str = ""
-            if tor_conf_info.proxy_type == "HTTP / HTTPS":
+            if tor_conf_info.proxy_type == tcpl_proxy_type_http_str:
                 proxy_config_str += "PROXY_TYPE=http\n"
-            elif tor_conf_info.proxy_type == "SOCKS4":
+            elif tor_conf_info.proxy_type == tcpl_proxy_type_socks4_str:
                 proxy_config_str += "PROXY_TYPE=socks4\n"
-            elif tor_conf_info.proxy_type == "SOCKS5":
+            elif tor_conf_info.proxy_type == tcpl_proxy_type_socks5_str:
                 proxy_config_str += "PROXY_TYPE=socks5\n"
             if tor_conf_info.proxy_host is not None:
                 proxy_config_str += f"PROXY_HOST={tor_conf_info.proxy_host}\n"
@@ -220,6 +225,7 @@ class TorLogStream(QObject):
                 "/usr/bin/tail",
                 "--lines=+0",
                 "--follow=name",
+                "--retry",
                 "--",
                 tcpl_tor_log_path,
             ],
@@ -276,8 +282,16 @@ class ExpanderWidget(QWidget):
         self.core_layout.setContentsMargins(0, 0, 0, 0)
         self.button_layout: QHBoxLayout = QHBoxLayout()
         self.button_layout.setContentsMargins(0, 0, 0, 0)
-        self.collapsed_icon: QIcon = QIcon(str(tcp_arrowhead_right_icon_path))
-        self.expanded_icon: QIcon = QIcon(str(tcp_arrowhead_down_icon_path))
+        self.collapsed_icon: QIcon = QIcon(
+            str(tcp_light_arrowhead_right_icon_path)
+            if tcp_using_light_theme()
+            else str(tcp_dark_arrowhead_right_icon_path)
+        )
+        self.expanded_icon: QIcon = QIcon(
+            str(tcp_light_arrowhead_down_icon_path)
+            if tcp_using_light_theme()
+            else str(tcp_dark_arrowhead_down_icon_path)
+        )
 
         self.toggle_button: QPushButton = QPushButton(label_text)
         self.toggle_button.setFlat(True)
@@ -585,6 +599,7 @@ anything else to configure Tor. Click "Exit" below to exit this wizard.</p>"""
         self.log_view_widget: QPlainTextEdit = QPlainTextEdit(
             self.tor_journal_log_str
         )
+        self.log_view_widget.setFont(tcp_monospace_font)
         self.log_view_widget.setReadOnly(True)
 
         self.technical_details_expander: ExpanderWidget = ExpanderWidget(
@@ -1053,15 +1068,17 @@ class ReadyToConnectPage(BasicModePage):
         bridge_info_str: str = "No bridges will be used."
         if len(tor_conf_info.bridge_type_set) == 1:
             bridge_info_str = f"""<b>{
-tcpl_bridge_human_readable_dict[
+tcpl_bridge_name_dict[
     list(tor_conf_info.bridge_type_set)[0]
 ]}</b> bridges will be used."""
         elif len(tor_conf_info.bridge_type_set) > 1:
             bridge_info_str = "<b>Multiple bridge types</b> will be used."
         proxy_info_str: str = "No proxy will be used."
         if tor_conf_info.proxy_type is not None:
-            if tor_conf_info.proxy_type == "HTTP / HTTPS":
-                proxy_info_str = "An <b>HTTP / HTTPS</b> proxy will be used."
+            if tor_conf_info.proxy_type == tcpl_proxy_type_http_str:
+                proxy_info_str = (
+                    f"An <b>{tor_conf_info.proxy_type}</b> proxy will be used."
+                )
             else:
                 proxy_info_str = (
                     f"A <b>{tor_conf_info.proxy_type}</b> proxy will be used."
@@ -1097,6 +1114,7 @@ tcpl_bridge_human_readable_dict[
         self.torrc_view_widget: QPlainTextEdit = QPlainTextEdit(
             self.torrc_contents
         )
+        self.torrc_view_widget.setFont(tcp_monospace_font)
         self.torrc_view_widget.setReadOnly(True)
         self.torrc_contents_expander: ExpanderWidget = ExpanderWidget(
             "Torrc contents", self.torrc_view_widget
@@ -1374,6 +1392,7 @@ info from the Tor Project:</p>
         self.contents_layout.addWidget(self.bottom_label)
 
         self.bridge_lines_edit: QPlainTextEdit = QPlainTextEdit()
+        self.bridge_lines_edit.setFont(tcp_monospace_font)
         self.contents_layout.addWidget(self.bridge_lines_edit)
         self.widget_layout.addWidget(self.contents_scroll_area)
 
@@ -1573,7 +1592,7 @@ class ConnectingToTorPage(BasicModePage):
         self.technical_details_widget: QWidget = QWidget()
         self.technical_details_layout: QVBoxLayout = QVBoxLayout()
 
-        self.bootstrap_label: QLabel = QLabel()
+        self.bootstrap_label: QLabel = QLabel("Bootstrapping...")
         self.bootstrap_label.setWordWrap(True)
         self.bootstrap_label.setTextFormat(Qt.TextFormat.PlainText)
         self.technical_details_layout.addWidget(self.bootstrap_label)
@@ -1585,6 +1604,7 @@ class ConnectingToTorPage(BasicModePage):
         self.technical_details_layout.addWidget(self.bootstrap_progress)
 
         self.log_view_widget: QPlainTextEdit = QPlainTextEdit()
+        self.log_view_widget.setFont(tcp_monospace_font)
         self.log_view_widget.setReadOnly(True)
         self.technical_details_layout.addWidget(self.log_view_widget)
         self.technical_details_widget.setLayout(self.technical_details_layout)
@@ -1673,13 +1693,13 @@ class ConnectingToTorPage(BasicModePage):
                 self.tor_log_stream
             )
 
+    # pylint: disable=unused-argument
     def tor_restart_failed(self, error_str: str) -> None:
         """
         Handles a failure to restart Tor.
         """
 
         self.connect_state = TorConnectState.DIED_PREPARING
-        self.append_log_line(error_str.strip())
         self.append_log_line(tcp_get_tor_journal_logs(self))
         self.sync_ui_state()
 
@@ -1697,23 +1717,22 @@ class ConnectingToTorPage(BasicModePage):
 
         if not is_running:
             ## Tor died!
-            match self.connect_state:
-                case (
-                    TorConnectState.PREPARING | TorConnectState.STUCK_PREPARING
-                ):
-                    self.connect_state = TorConnectState.DIED_PREPARING
-                case (
-                    TorConnectState.CONNECTING
-                    | TorConnectState.STUCK_CONNECTING
-                    | TorConnectState.STUCK_CONNECTING_BRIDGEWARN
-                ):
-                    self.connect_state = TorConnectState.DIED_CONNECTING
-                case (
-                    TorConnectState.SETTING_UP
-                    | TorConnectState.STUCK_SETTING_UP
-                    | TorConnectState.STUCK_SETTING_UP_BRIDGEWARN
-                ):
-                    self.connect_state = TorConnectState.DIED_SETTING_UP
+            if self.connect_state in (
+                TorConnectState.PREPARING, TorConnectState.STUCK_PREPARING
+            ):
+                self.connect_state = TorConnectState.DIED_PREPARING
+            elif self.connect_state in (
+                TorConnectState.CONNECTING,
+                TorConnectState.STUCK_CONNECTING,
+                TorConnectState.STUCK_CONNECTING_BRIDGEWARN,
+            ):
+                self.connect_state = TorConnectState.DIED_CONNECTING
+            elif self.connect_state in (
+                TorConnectState.SETTING_UP,
+                TorConnectState.STUCK_SETTING_UP,
+                TorConnectState.STUCK_SETTING_UP_BRIDGEWARN,
+            ):
+                self.connect_state = TorConnectState.DIED_SETTING_UP
             ## TorConnectState.CONNECTED is intentionally ignored here.
 
             self.sync_ui_state()
@@ -1785,23 +1804,22 @@ class ConnectingToTorPage(BasicModePage):
             self.cur_step_timeout_sec -= 1
 
         if self.cur_step_timeout_sec == 0:
-            match self.connect_state:
-                case TorConnectState.PREPARING:
-                    self.connect_state = TorConnectState.STUCK_PREPARING
-                case TorConnectState.CONNECTING:
-                    if tor_conf_info.bridges_enabled:
-                        self.connect_state = (
-                            TorConnectState.STUCK_CONNECTING_BRIDGEWARN
-                        )
-                    else:
-                        self.connect_state = TorConnectState.STUCK_CONNECTING
-                case TorConnectState.SETTING_UP:
-                    if tor_conf_info.bridges_enabled:
-                        self.connect_state = (
-                            TorConnectState.STUCK_SETTING_UP_BRIDGEWARN
-                        )
-                    else:
-                        self.connect_state = TorConnectState.STUCK_SETTING_UP
+            if self.connect_state == TorConnectState.PREPARING:
+                self.connect_state = TorConnectState.STUCK_PREPARING
+            elif self.connect_state == TorConnectState.CONNECTING:
+                if tor_conf_info.bridges_enabled:
+                    self.connect_state = (
+                        TorConnectState.STUCK_CONNECTING_BRIDGEWARN
+                    )
+                else:
+                    self.connect_state = TorConnectState.STUCK_CONNECTING
+            elif self.connect_state == TorConnectState.SETTING_UP:
+                if tor_conf_info.bridges_enabled:
+                    self.connect_state = (
+                        TorConnectState.STUCK_SETTING_UP_BRIDGEWARN
+                    )
+                else:
+                    self.connect_state = TorConnectState.STUCK_SETTING_UP
 
         self.sync_ui_state()
 
@@ -1811,17 +1829,15 @@ class ConnectingToTorPage(BasicModePage):
         Returns a text string indicating whether Tor is likely blocked or not.
         """
 
-        match blocked_state:
-            case TorBlockedState.UNKNOWN:
-                return "Blocked: Unknown"
-            case TorBlockedState.LIKELY:
-                return "Blocked: <b>Likely</b>"
-            case TorBlockedState.NO:
-                return "Blocked: <b>No</b>"
-            case _:
-                assert False
+        if blocked_state == TorBlockedState.UNKNOWN:
+            return "Blocked: Unknown"
+        if blocked_state == TorBlockedState.LIKELY:
+            return "Blocked: <b>Likely</b>"
+        if blocked_state == TorBlockedState.NO:
+            return "Blocked: <b>No</b>"
+        assert False
 
-    # pylint: disable=too-many-statements
+    # pylint: disable=too-many-statements, too-many-branches
     def sync_ui_state(self) -> None:
         """
         Synchronizes the UI to match the connection state variables.
@@ -1838,298 +1854,288 @@ class ConnectingToTorPage(BasicModePage):
         self.configure_bridges_button.setVisible(False)
         self.select_scenario_button.setVisible(False)
 
-        match self.connect_state:
-            case TorConnectState.PREPARING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.IN_PROGRESS
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(0)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.UNKNOWN)
-                )
-                self.guidance_label.setText(
-                    """\
+        if self.connect_state == TorConnectState.PREPARING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.IN_PROGRESS
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(0)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.UNKNOWN)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor is getting ready to connect. Please wait...</p>"""
-                )
-
-            case TorConnectState.STUCK_PREPARING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.WARNING
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(0)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.UNKNOWN)
-                )
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.STUCK_PREPARING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.WARNING
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(0)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.UNKNOWN)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor has been stuck preparing to connect for a while. Most likely Tor is
 misconfigured. Click "Back" and pick different settings, or continue waiting
 to see what happens.</p>"""
-                )
-
-            case TorConnectState.DIED_PREPARING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.ERROR
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(3)
-                self.step_timeout_label.setVisible(False)
-                self.track_timer.stop()
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.UNKNOWN)
-                )
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.DIED_PREPARING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.ERROR
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(65535)
+            self.step_timeout_label.setVisible(False)
+            self.track_timer.stop()
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.UNKNOWN)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor crashed while preparing. Tor is almost certainly misconfigured. Click
 "Back" and pick different settings.</p>"""
-                )
-
-            case TorConnectState.CONNECTING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.IN_PROGRESS
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(1)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.UNKNOWN)
-                )
-                self.guidance_label.setText(
-                    "<p>Tor is connecting. Please wait...</p>"
-                )
-
-            case TorConnectState.STUCK_CONNECTING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.WARNING
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(1)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.LIKELY)
-                )
-                self.configure_bridges_button.setVisible(True)
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.CONNECTING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.IN_PROGRESS
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(1)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.UNKNOWN)
+            )
+            self.guidance_label.setText(
+                "<p>Tor is connecting. Please wait...</p>"
+            )
+        elif self.connect_state == TorConnectState.STUCK_CONNECTING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.WARNING
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(1)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.LIKELY)
+            )
+            self.configure_bridges_button.setVisible(True)
+            self.guidance_label.setText(
+                """\
 <p>Tor has been stuck connecting for a while. You are likely blocked from
 accessing Tor. Go to the "Configure Bridges" page to work around this, or
 continue waiting to see what happens.</p>"""
-                )
-
-            case TorConnectState.STUCK_CONNECTING_BRIDGEWARN:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.WARNING
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(1)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.LIKELY)
-                )
-                self.configure_bridges_button.setVisible(True)
-                self.guidance_label.setText(
-                    """\
+            )
+        elif (
+            self.connect_state == TorConnectState.STUCK_CONNECTING_BRIDGEWARN
+        ):
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.WARNING
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(1)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.LIKELY)
+            )
+            self.configure_bridges_button.setVisible(True)
+            self.guidance_label.setText(
+                """\
 <p>Tor has been stuck connecting for a while. The configured bridges might be
 blocked or non-functional. Go to the "Configure Bridges" page to try different
 bridges, or continue waiting to see what happens.</p>"""
-                )
-
-            case TorConnectState.DIED_CONNECTING:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.ERROR
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(3)
-                self.step_timeout_label.setVisible(False)
-                self.track_timer.stop()
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.LIKELY)
-                )
-                self.select_scenario_button.setVisible(True)
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.DIED_CONNECTING:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.ERROR
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(65535)
+            self.step_timeout_label.setVisible(False)
+            self.track_timer.stop()
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.LIKELY)
+            )
+            self.select_scenario_button.setVisible(True)
+            self.guidance_label.setText(
+                """\
 <p>Tor crashed while connecting. It is possible a censor is attempting to
 attack your system. Go to the "Select Scenario" page to configure bridges or
 disable Tor.</p>"""
-                )
-
-            case TorConnectState.SETTING_UP:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.IN_PROGRESS
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(2)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.NO)
-                )
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.SETTING_UP:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.IN_PROGRESS
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(2)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.NO)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor has connected and is finishing setup. Please wait...</p>"""
-                )
-
-            case TorConnectState.STUCK_SETTING_UP:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.WARNING
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(2)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.NO)
-                )
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.STUCK_SETTING_UP:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.WARNING
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(2)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.NO)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor has been stuck finishing setup for a while. Your Internet connection
 may be slow, or the Tor network could be under unusually high load. Please
 wait...</p>"""
-                )
-
-            case TorConnectState.STUCK_SETTING_UP_BRIDGEWARN:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.WARNING
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(2)
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.NO)
-                )
-                self.configure_bridges_button.setVisible(True)
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.STUCK_SETTING_UP_BRIDGEWARN:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.WARNING
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(2)
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.NO)
+            )
+            self.configure_bridges_button.setVisible(True)
+            self.guidance_label.setText(
+                """\
 <p>Tor has been stuck finishing setup for a while. Most likely one of the
 configured bridges no longer works. Go to the "Configure Bridges" page to try
 different bridges, or continue waiting to see what happens.</p>"""
-                )
-
-            case TorConnectState.DIED_SETTING_UP:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.ERROR
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.DORMANT
-                )
-                self.progress_step_bar.set_active_step(3)
-                self.step_timeout_label.setVisible(False)
-                self.track_timer.stop()
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.NO)
-                )
-                ## FIXME: We really should have a button somewhere in here for
-                ## resetting Tor state so that it uses a different relay. One
-                ## should not need to use a bridge to work around this.
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.DIED_SETTING_UP:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.ERROR
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.DORMANT
+            )
+            self.progress_step_bar.set_active_step(65535)
+            self.step_timeout_label.setVisible(False)
+            self.track_timer.stop()
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.NO)
+            )
+            ## FIXME: We really should have a button somewhere in here for
+            ## resetting Tor state so that it uses a different relay. One
+            ## should not need to use a bridge to work around this.
+            self.guidance_label.setText(
+                """\
 <p>Tor crashed while finishing setup. The relay Tor connected to may be
 malicious. Go to the "Configure Bridges" page to work around this.</p>"""
-                )
-
-            case TorConnectState.CONNECTED:
-                self.progress_step_bar.set_step_state(
-                    0, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    1, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    2, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_step_state(
-                    3, TcpProgressStepState.COMPLETED
-                )
-                self.progress_step_bar.set_active_step(3)
-                self.step_timeout_label.setVisible(False)
-                self.track_timer.stop()
-                self.tor_blocked_label.setText(
-                    self.get_blocked_text(TorBlockedState.NO)
-                )
-                self.guidance_label.setText(
-                    """\
+            )
+        elif self.connect_state == TorConnectState.CONNECTED:
+            self.progress_step_bar.set_step_state(
+                0, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                1, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                2, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_step_state(
+                3, TcpProgressStepState.COMPLETED
+            )
+            self.progress_step_bar.set_active_step(65535)
+            self.step_timeout_label.setVisible(False)
+            self.track_timer.stop()
+            self.tor_blocked_label.setText(
+                self.get_blocked_text(TorBlockedState.NO)
+            )
+            self.guidance_label.setText(
+                """\
 <p>Tor has successfully connected. Click "Exit" to close the wizard.</p>"""
-                )
+            )
 
 
 class BasicModeDialog(QDialog):
@@ -2147,7 +2153,7 @@ class BasicModeDialog(QDialog):
         super().__init__(parent)
 
         self.setWindowTitle(tcp_window_title)
-        self.setMinimumSize(700, 565)
+        self.setMinimumSize(750, 565)
         self.resize(700, 565)
 
         tor_conf_info = tcp_parse_torrc(self)
@@ -2302,7 +2308,12 @@ class BasicModeDialog(QDialog):
         """
 
         configure_proxy_page: ConfigureProxyPage = ConfigureProxyPage()
-        configure_proxy_page.backClicked.connect(self.show_no_internet_page)
+        configure_proxy_page.backClicked.connect(
+            functools.partial(
+                self.show_no_internet_page,
+                "",
+            )
+        )
         configure_proxy_page.continueClicked.connect(
             self.show_connect_check_page
         )
@@ -2462,8 +2473,6 @@ class BasicModeDialog(QDialog):
             bridge_line_list
         )
 
-        ## TODO: This is best-effort both in all places this is done in basic
-        ## mode, and in expert mode. Maybe this should be blocking instead?
         dns_adjust_result: str | None = tcpl_adjust_etc_resolv_conf(
             bridge_line_list
         )
@@ -2530,8 +2539,6 @@ class BasicModeDialog(QDialog):
             bridge_line_list
         )
 
-        ## TODO: This is best-effort both in all places this is done in basic
-        ## mode, and in expert mode. Maybe this should be blocking instead?
         dns_adjust_result: str | None = tcpl_adjust_etc_resolv_conf(
             bridge_line_list
         )

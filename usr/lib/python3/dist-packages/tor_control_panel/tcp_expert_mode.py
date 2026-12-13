@@ -44,7 +44,7 @@ from PyQt6.QtWidgets import (
     QSpacerItem,
     QStackedWidget,
     QTabWidget,
-    QTextEdit,
+    QPlainTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -60,7 +60,6 @@ from .tor_control_panel_lib import (
     tcpl_bridge_lines_add_prefix,
     tcpl_bridge_lines_remove_prefix,
     tcpl_bridge_type_custom_str,
-    tcpl_bridge_type_list,
     tcpl_bridge_type_none_str,
     tcpl_proxy_type_none_str,
     tcpl_tor_auth_path,
@@ -73,7 +72,7 @@ from .tor_control_panel_lib import (
     tcpl_validate_bridge_lines,
     tcpl_get_default_bridges_for_type,
     tcpl_clean_up_bridge_lines_str,
-    tcpl_bridge_human_readable_dict,
+    tcpl_bridge_name_dict,
 )
 from .tor_control_panel_privlib import (
     TcpProxyConfigWidget,
@@ -92,10 +91,9 @@ from .tor_control_panel_privlib import (
     tcp_create_thread_for_object,
     tcp_load_default_bridges_or_die,
     tcp_show_dns_adjust_error,
+    tcp_monospace_font,
 )
 
-## These variables are not part of tor_control_panel_lib.py because their
-## content differs slightly between basic and expert modes.
 tcp_tor_censorship_help_text: str = """\
 <p><b>Censorship Circumvention Help</b></p>
 
@@ -122,7 +120,7 @@ circumvention tool:</p>
 1. Set up the tool to provide a proxy.<br>
 2. Set "Proxy type" as appropriate.<br>
 3. Input the tool's proxy details.<br>
-4. Configure "Accept".</blockquote>
+4. Click "Accept".</blockquote>
 """
 tcp_proxy_help_text: str = """\
 <p><b>Proxy Help</b></p>
@@ -154,16 +152,19 @@ tcp_custom_bridges_help_text: str = """\
 <p>As an alternative to using the provided bridges, you can obtain a set of
 custom bridges using one of the following methods:</p>
 
-<p><b>1.</b> Use a web browser to visit:
-<a>https://bridges.torproject.org/options</a></p>
+<p><b>1.</b> Use a web browser to visit
+<a href="https://bridges.torproject.org/options"
+>https://bridges.torproject.org/options</a>.</p>
 
 <p><b>2.</b> Send an email to <b>bridges@torproject.org</b> with the line 'get
 bridges' in the body of the message. You must send this request from one of
 the following email providers (listed in order of preference):<br>
-<a>https://www.riseup.net</a>, <a>https://mail.google.com</a></p>
+<a href="https://www.riseup.net">https://www.riseup.net</a>,
+<a href="https://mail.google.com">https://mail.google.com</a></p>
 
 <p>For assistance, visit
-<a>https://torproject.org/about/contact.html#support</a></p>
+<a href="https://torproject.org/about/contact.html#support"
+>https://torproject.org/about/contact.html#support</a>.</p>
 
 <p>Paste the bridge list received from the Tor Project below:</p>"""
 
@@ -183,7 +184,7 @@ class ExpertModeDialog(QDialog):
 
         ## BEGIN Window configuration {
         self.setWindowTitle(tcp_window_title)
-        self.setMinimumSize(700, 565)
+        self.setMinimumSize(750, 565)
         self.resize(700, 565)
         ## END Window configuration }
 
@@ -278,16 +279,27 @@ class ExpertModeDialog(QDialog):
         self.bridges_type_combo_box.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
-        self.bridges_type_combo_box.addItem(tcpl_bridge_type_list[0])
+        self.bridges_type_combo_box.addItem(
+            tcpl_bridge_type_none_str,
+            tcpl_bridge_type_none_str,
+        )
         self.bridges_type_combo_box.insertSeparator(1)
-        for bridge_type_str in tcpl_bridge_type_list[1:-1]:
+        for (
+            bridge_type_machine_str,
+            bridge_type_human_str,
+        ) in tcpl_bridge_name_dict.items():
+            ## These are "backwards" on purpose.
             self.bridges_type_combo_box.addItem(
-                tcpl_bridge_human_readable_dict[bridge_type_str]
+                bridge_type_human_str,
+                bridge_type_machine_str,
             )
         self.bridges_type_combo_box.insertSeparator(
             self.bridges_type_combo_box.count()
         )
-        self.bridges_type_combo_box.addItem(tcpl_bridge_type_list[-1])
+        self.bridges_type_combo_box.addItem(
+            tcpl_bridge_type_custom_str,
+            tcpl_bridge_type_custom_str,
+        )
         self.bridges_type_combo_box.setVisible(False)
         self.user_config_layout.addWidget(self.bridges_type_combo_box, 0, 2)
 
@@ -434,9 +446,8 @@ class ExpertModeDialog(QDialog):
             self.custom_bridges_help_label
         )
 
-        self.custom_bridges_text_edit: QTextEdit = QTextEdit()
-        self.custom_bridges_text_edit.setAcceptRichText(False)
-        self.custom_bridges_text_edit.setFontFamily("Monospace")
+        self.custom_bridges_text_edit: QPlainTextEdit = QPlainTextEdit()
+        self.custom_bridges_text_edit.setFont(tcp_monospace_font)
         self.control_tab_custom_bridges_layout.addWidget(
             self.custom_bridges_text_edit
         )
@@ -610,10 +621,10 @@ is clicked or when a new log or file is selected.</i>"""
         self.logs_control_layout.addWidget(self.logs_refresh_widget)
         self.logs_tab_layout.addLayout(self.logs_control_layout)
 
-        self.logs_text_edit: QTextEdit = QTextEdit()
-        self.logs_text_edit.setAcceptRichText(False)
+        self.logs_text_edit: QPlainTextEdit = QPlainTextEdit()
+        self.logs_text_edit.setFont(tcp_monospace_font)
         self.logs_text_edit.setReadOnly(True)
-        self.logs_text_edit.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
+        self.logs_text_edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.logs_text_edit.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
@@ -659,6 +670,8 @@ is clicked or when a new log or file is selected.</i>"""
         ## END App UI }
 
         ## BEGIN Business logic setup {
+        self.bridges_type_combo_box_last_idx: int = 0
+
         self.tor_restarter: TcpTorRestarter | None = None
         self.tor_restarter_thread: QThread | None = None
 
@@ -724,10 +737,10 @@ is clicked or when a new log or file is selected.</i>"""
             if len(self.tor_conf_info.bridge_type_set) == 1:
                 bridge_type: str = list(self.tor_conf_info.bridge_type_set)[0]
                 self.bridges_type_label.setText(
-                    tcpl_bridge_human_readable_dict[bridge_type]
+                    tcpl_bridge_name_dict[bridge_type]
                 )
                 self.bridges_type_combo_box.setCurrentText(
-                    tcpl_bridge_human_readable_dict[bridge_type]
+                    tcpl_bridge_name_dict[bridge_type]
                 )
             else:
                 self.bridges_type_label.setText(tcpl_bridge_type_custom_str)
@@ -800,60 +813,61 @@ is clicked or when a new log or file is selected.</i>"""
         ## REMINDER: If we ever add a feature other than configure mode that
         ## also locks the control buttons, we will probably want to use a
         ## single shared variable to lock the control buttons.
-        match self.tor_status:
-            case TcplTorStatus.UNKNOWN:
-                self.button_lock_dict[self.restart_tor_button].add(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.stop_tor_button].add(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.configure_button].add(
-                    "sync_status_info"
-                )
-                self.bootstrap_label.setVisible(False)
-                self.bootstrap_progress.setVisible(False)
-            case (
-                TcplTorStatus.RUNNING
-                | TcplTorStatus.DISABLED_RUNNING
-                | TcplTorStatus.NO_CONTROLLER
-            ):
-                self.button_lock_dict[self.restart_tor_button].discard(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.stop_tor_button].discard(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.configure_button].discard(
-                    "sync_status_info"
-                )
-                self.bootstrap_label.setVisible(False)
-                self.bootstrap_progress.setVisible(False)
-            case TcplTorStatus.STOPPED | TcplTorStatus.DISABLED:
-                self.button_lock_dict[self.restart_tor_button].discard(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.stop_tor_button].add(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.configure_button].discard(
-                    "sync_status_info"
-                )
-                self.bootstrap_label.setVisible(False)
-                self.bootstrap_progress.setVisible(False)
-            case TcplTorStatus.ACQUIRING:
-                self.button_lock_dict[self.restart_tor_button].add(
-                    "sync_status_info"
-                )
-                ## Allows the user to abort a stuck bootstrap
-                self.button_lock_dict[self.stop_tor_button].discard(
-                    "sync_status_info"
-                )
-                self.button_lock_dict[self.configure_button].discard(
-                    "sync_status_info"
-                )
-                self.bootstrap_label.setVisible(True)
-                self.bootstrap_progress.setVisible(True)
+        if self.tor_status == TcplTorStatus.UNKNOWN:
+            self.button_lock_dict[self.restart_tor_button].add(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.stop_tor_button].add(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.configure_button].add(
+                "sync_status_info"
+            )
+            self.bootstrap_label.setVisible(False)
+            self.bootstrap_progress.setVisible(False)
+        elif self.tor_status in (
+            TcplTorStatus.RUNNING,
+            TcplTorStatus.DISABLED_RUNNING,
+            TcplTorStatus.NO_CONTROLLER,
+        ):
+            self.button_lock_dict[self.restart_tor_button].discard(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.stop_tor_button].discard(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.configure_button].discard(
+                "sync_status_info"
+            )
+            self.bootstrap_label.setVisible(False)
+            self.bootstrap_progress.setVisible(False)
+        elif self.tor_status in (
+            TcplTorStatus.STOPPED, TcplTorStatus.DISABLED
+        ):
+            self.button_lock_dict[self.restart_tor_button].discard(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.stop_tor_button].add(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.configure_button].discard(
+                "sync_status_info"
+            )
+            self.bootstrap_label.setVisible(False)
+            self.bootstrap_progress.setVisible(False)
+        elif self.tor_status == TcplTorStatus.ACQUIRING:
+            self.button_lock_dict[self.restart_tor_button].add(
+                "sync_status_info"
+            )
+            ## Allows the user to abort a stuck bootstrap
+            self.button_lock_dict[self.stop_tor_button].discard(
+                "sync_status_info"
+            )
+            self.button_lock_dict[self.configure_button].discard(
+                "sync_status_info"
+            )
+            self.bootstrap_label.setVisible(True)
+            self.bootstrap_progress.setVisible(True)
 
         self.sync_button_lock()
 
@@ -968,6 +982,9 @@ is clicked or when a new log or file is selected.</i>"""
         Enables the user configuration UI.
         """
 
+        self.bridges_type_combo_box_last_idx = (
+            self.bridges_type_combo_box.currentIndex()
+        )
         self.config_ui_toggle(enable_ui=True)
 
     # pylint: disable=unused-argument
@@ -1000,7 +1017,7 @@ is clicked or when a new log or file is selected.</i>"""
         should_restart_tor: bool = False
 
         if (
-            self.bridges_type_combo_box.currentText()
+            self.bridges_type_combo_box.currentData()
             == tcpl_bridge_type_custom_str
             and not from_custom_bridges_page
         ):
@@ -1008,21 +1025,18 @@ is clicked or when a new log or file is selected.</i>"""
                 self.control_tab_custom_bridges_page
             )
             return
-        self.control_tab.setCurrentWidget(self.control_tab_main_page)
 
-        bridge_line_list: list[str]
         if from_custom_bridges_page:
-            bridge_line_list = tcpl_clean_up_bridge_lines_str(
+            bridge_line_list: list[str] = tcpl_clean_up_bridge_lines_str(
                 self.custom_bridges_text_edit.toPlainText()
             ).split("\n")
             if not self.sync_config_ui_to_tor_conf_info(bridge_line_list):
                 return
-            ## TODO: Can we get rid of all uses of bridge_line_list after
-            ## this point?
         else:
             if not self.sync_config_ui_to_tor_conf_info():
                 return
-            bridge_line_list = self.tor_conf_info.bridge_line_list
+
+        self.control_tab.setCurrentWidget(self.control_tab_main_page)
 
         try:
             torrc_contents: str = tcpl_gen_torrc_contents(self.tor_conf_info)
@@ -1031,11 +1045,13 @@ is clicked or when a new log or file is selected.</i>"""
         except Exception as e:
             tcp_show_torrc_write_error(self, e)
             self.tor_conf_info = tcp_parse_torrc(self)
-            ## Ensure we don't misconfigure DNS after a failed config save.
-            bridge_line_list = self.tor_conf_info.bridge_line_list
 
+        ## TODO: This is best-effort both here and in basic mode. Maybe this
+        ## should be blocking instead?
         dns_adjust_result: str | None = tcpl_adjust_etc_resolv_conf(
-            bridge_line_list
+            tcpl_bridge_lines_remove_prefix(
+                self.tor_conf_info.bridge_line_list
+            )
         )
         if isinstance(dns_adjust_result, str):
             tcp_show_dns_adjust_error(self, dns_adjust_result)
@@ -1118,16 +1134,35 @@ is clicked or when a new log or file is selected.</i>"""
         if bridge_lines_maybe is not None and len(bridge_lines_maybe) > 0:
             tmp_tor_conf_info.bridges_enabled = True
         elif (
-            self.bridges_type_combo_box.currentText()
+            self.bridges_type_combo_box.currentData()
             ## We have to check for tcpl_bridge_type_custom_str too because the
             ## user might have "configured" custom bridges but left the bridge
             ## lines text area empty.
             in (tcpl_bridge_type_none_str, tcpl_bridge_type_custom_str)
         ):
             tmp_tor_conf_info.bridges_enabled = False
+        elif (
+            self.bridges_type_combo_box.currentIndex()
+            == self.bridges_type_combo_box_last_idx
+        ):
+            ## Preserve the existing bridge lines rather than clobbering them
+            ## with defaults, so that if the user (for instance) has custom
+            ## bridges enabled, and changes proxy settings but didn't intend to
+            ## change bridge settings, their bridge settings remain intact.
+            ##
+            ## Bypassing validation by assigning directly to
+            ## tmp_tor_conf_info's bridge_line_list and bridge_type_set, and
+            ## leaving bridge_lines_maybe empty.
+            tmp_tor_conf_info.bridges_enabled = True
+            tmp_tor_conf_info.bridge_line_list = (
+                self.tor_conf_info.bridge_line_list
+            )
+            tmp_tor_conf_info.bridge_type_set = (
+                self.tor_conf_info.bridge_type_set
+            )
         else:
             tmp_tor_conf_info.bridges_enabled = True
-            bridge_type: str = self.bridges_type_combo_box.currentText()
+            bridge_type: str = self.bridges_type_combo_box.currentData()
             bridge_lines_maybe = tcpl_get_default_bridges_for_type(
                 self.bridges_default_dict, bridge_type
             )

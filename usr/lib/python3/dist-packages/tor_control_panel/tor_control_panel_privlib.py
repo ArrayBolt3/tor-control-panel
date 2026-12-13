@@ -35,6 +35,7 @@ from PyQt6.QtGui import (
     QBrush,
     QColor,
     QPolygon,
+    QFont,
 )
 from PyQt6.QtWidgets import (
     QMessageBox,
@@ -52,7 +53,6 @@ from sanitize_string.sanitize_string_lib import sanitize_string
 from stem.control import Controller, EventType  # type: ignore
 from stem.response.events import StatusEvent  # type: ignore
 
-from . import tor_control_panel_lib
 from .tor_control_panel_lib import (
     TcplTorConfInfo,
     TcplProxyValidateError,
@@ -69,6 +69,9 @@ from .tor_control_panel_lib import (
     tcpl_default_port_for_protocol,
     tcpl_validate_proxy_info,
     tcpl_proxy_type_none_str,
+    tcpl_proxy_type_http_str,
+    tcpl_proxy_type_socks4_str,
+    tcpl_proxy_type_socks5_str,
     tcpl_load_bridges_default_dict,
     tcpl_bridges_default_path,
     whonix_gw_flag_file,
@@ -87,12 +90,9 @@ else:
         "share/tor-control-panel",
     )
 tcp_base_icon_path: Path = Path(tcp_base_path, "icons")
-tcp_arrowhead_down_icon_path: Path = Path(
-    tcp_base_icon_path, "arrowhead-down.svg"
-)
-tcp_arrowhead_right_icon_path: Path = Path(
-    tcp_base_icon_path, "arrowhead-right.svg"
-)
+
+tcp_monospace_font: QFont = QFont("Monospace")
+tcp_monospace_font.setStyleHint(QFont.StyleHint.TypeWriter)
 
 
 # pylint: disable=too-many-instance-attributes
@@ -259,61 +259,58 @@ class TcpProxyConfigWidget(QWidget):
 
         assert self.proxy_type is not None
 
-        match self.proxy_type:
-            ## We have to use the module name here because otherwise Python
-            ## tries to assign self.proxy_type to tcpl_proxy_type_none_str.
-            case tor_control_panel_lib.tcpl_proxy_type_none_str:
-                self.disable_line_edit(self.proxy_host_line_edit)
-                self.disable_line_edit(self.proxy_port_line_edit)
-                self.disable_line_edit(self.proxy_user_line_edit)
-                self.disable_line_edit(self.proxy_pass_line_edit)
-            case "HTTP / HTTPS":
-                self.enable_line_edit(
-                    self.proxy_host_line_edit, "Address/domain"
-                )
-                self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
-                self.enable_line_edit(self.proxy_user_line_edit, "Optional")
-                self.enable_line_edit(self.proxy_pass_line_edit, "Optional")
-            case "SOCKS4":
-                self.enable_line_edit(
-                    self.proxy_host_line_edit, "Address/domain"
-                )
-                self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
-                self.disable_line_edit(self.proxy_user_line_edit)
-                self.disable_line_edit(self.proxy_pass_line_edit)
-            case "SOCKS5":
-                self.enable_line_edit(
-                    self.proxy_host_line_edit, "Address/domain"
-                )
-                self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
-                placeholder_text = "Optional"
-                if (
-                    self.proxy_user_line_edit.text() != ""
-                    or self.proxy_pass_line_edit.text() != ""
-                ):
-                    placeholder_text = "Required"
-                self.enable_line_edit(
-                    self.proxy_user_line_edit, placeholder_text
-                )
-                self.enable_line_edit(
-                    self.proxy_pass_line_edit, placeholder_text
-                )
-            case _:
-                QMessageBox.warning(
-                    self,
-                    tcp_window_title,
-                    f"""\
+        if self.proxy_type == tcpl_proxy_type_none_str:
+            self.disable_line_edit(self.proxy_host_line_edit)
+            self.disable_line_edit(self.proxy_port_line_edit)
+            self.disable_line_edit(self.proxy_user_line_edit)
+            self.disable_line_edit(self.proxy_pass_line_edit)
+        elif self.proxy_type == tcpl_proxy_type_http_str:
+            self.enable_line_edit(
+                self.proxy_host_line_edit, "Address/domain"
+            )
+            self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
+            self.enable_line_edit(self.proxy_user_line_edit, "Optional")
+            self.enable_line_edit(self.proxy_pass_line_edit, "Optional")
+        elif self.proxy_type == tcpl_proxy_type_socks4_str:
+            self.enable_line_edit(
+                self.proxy_host_line_edit, "Address/domain"
+            )
+            self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
+            self.disable_line_edit(self.proxy_user_line_edit)
+            self.disable_line_edit(self.proxy_pass_line_edit)
+        elif self.proxy_type == tcpl_proxy_type_socks5_str:
+            self.enable_line_edit(
+                self.proxy_host_line_edit, "Address/domain"
+            )
+            self.enable_line_edit(self.proxy_port_line_edit, "1-65535")
+            placeholder_text = "Optional"
+            if (
+                self.proxy_user_line_edit.text() != ""
+                or self.proxy_pass_line_edit.text() != ""
+            ):
+                placeholder_text = "Required"
+            self.enable_line_edit(
+                self.proxy_user_line_edit, placeholder_text
+            )
+            self.enable_line_edit(
+                self.proxy_pass_line_edit, placeholder_text
+            )
+        else:
+            QMessageBox.warning(
+                self,
+                tcp_window_title,
+                f"""\
 <p>ERROR: Proxy type '{self.proxy_type}' could not be handled! Please report
 this bug!</p>""",
-                )
-                sys.exit(1)
+            )
+            sys.exit(1)
 
 
 tcp_light_blue: QColor = QColor(155, 205, 255)
 tcp_dark_blue: QColor = QColor(0, 87, 200)
 tcp_light_green: QColor = QColor(155, 255, 155)
-tcp_dark_green: QColor = QColor(0, 170, 0)
-tcp_light_yellow: QColor = QColor(255, 231, 95)  ## FIXME: Needs to be darker
+tcp_dark_green: QColor = QColor(0, 120, 0)
+tcp_light_yellow: QColor = QColor(255, 231, 95)
 tcp_dark_yellow: QColor = QColor(212, 192, 79)
 tcp_light_red: QColor = QColor(255, 155, 155)
 tcp_dark_red: QColor = QColor(204, 0, 0)
@@ -330,6 +327,20 @@ def tcp_using_light_theme() -> bool:
         .value()
         < 128
     )
+
+
+tcp_light_arrowhead_down_icon_path: Path = Path(
+    tcp_base_icon_path, "arrowhead-down-lighttheme.svg"
+)
+tcp_dark_arrowhead_down_icon_path: Path = Path(
+    tcp_base_icon_path, "arrowhead-down-darktheme.svg"
+)
+tcp_light_arrowhead_right_icon_path: Path = Path(
+    tcp_base_icon_path, "arrowhead-right-lighttheme.svg"
+)
+tcp_dark_arrowhead_right_icon_path: Path = Path(
+    tcp_base_icon_path, "arrowhead-right-darktheme.svg"
+)
 
 
 class TcpProgressStepState(Enum):
@@ -522,7 +533,11 @@ class TcpProgressStepBar(QWidget):
 
         if self.active_step < step_count:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(Qt.GlobalColor.black)
+            painter.setBrush(
+                QApplication.palette().color(
+                    QPalette.ColorGroup.Normal, QPalette.ColorRole.Text
+                )
+            )
             ## Adding a pixel here makes the arrow not look misaligned, not
             ## sure why. Antialiasing on the circles may be having an effect.
             active_step_arrow_x: int = ellipse_pos_list[self.active_step] + 1
@@ -634,71 +649,88 @@ def tcp_show_proxy_validate_error(
     Displays an error message for a proxy configuration issue.
     """
 
-    match proxy_validate_error:
-        case TcplProxyValidateError.PROXY_MISSING_HOST:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+    if proxy_validate_error == TcplProxyValidateError.PROXY_MISSING_HOST:
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: Proxy use was enabled, but no proxy server was specified in the \
 'Host' field!</p>""",
-            )
-        case TcplProxyValidateError.PROXY_PORT_NOT_INTEGER:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+        )
+    elif proxy_validate_error == TcplProxyValidateError.PROXY_INVALID_HOST:
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            "<p>ERROR: The specified proxy hostname is invalid!</p>",
+        )
+    elif proxy_validate_error == TcplProxyValidateError.PROXY_PORT_NOT_INTEGER:
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: The proxy port specified in the 'Port' field is not an \
 integer!</p>""",
-            )
-        case TcplProxyValidateError.PROXY_PORT_OUT_OF_RANGE:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+        )
+    elif proxy_validate_error == TcplProxyValidateError.PROXY_PORT_OUT_OF_RANGE:
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: The proxy port specified in the 'Port' field is out of range! It \
 must be between 1 and 65535 inclusive.</p>""",
-            )
-        case TcplProxyValidateError.PROXY_DOES_NOT_SUPPORT_AUTH:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+        )
+    elif proxy_validate_error == TcplProxyValidateError.PROXY_DOES_NOT_SUPPORT_AUTH:
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: The specified proxy type does not support authentication! Please \
 clear the 'User' and 'Pass' fields and try again.</p>""",
-            )
-        case TcplProxyValidateError.PROXY_SOCKS5_USER_WITHOUT_PASS:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
-<p>ERROR: A proxy username was provided, but no password! SOCKS5 requires \
-both when authenticating.""",
-            )
-        case TcplProxyValidateError.PROXY_SOCKS5_PASS_WITHOUT_USER:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
-<p>ERROR: A proxy password was provided, but no username! SOCKS5 requires \
-both when authenticating.""",
-            )
-        case TcplProxyValidateError.PROXY_SOCKS5_USER_LEN_BAD:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+        )
+    elif (
+        proxy_validate_error
+        == TcplProxyValidateError.PROXY_SOCKS5_USER_WITHOUT_PASS
+    ):
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            f"""\
+<p>ERROR: A proxy username was provided, but no password!
+{tcpl_proxy_type_socks5_str} requires both when authenticating.""",
+        )
+    elif (
+        proxy_validate_error
+        == TcplProxyValidateError.PROXY_SOCKS5_PASS_WITHOUT_USER
+    ):
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            f"""\
+<p>ERROR: A proxy password was provided, but no username!
+{tcpl_proxy_type_socks5_str} requires both when authenticating.""",
+        )
+    elif (
+        proxy_validate_error
+        == TcplProxyValidateError.PROXY_SOCKS5_USER_LEN_BAD
+    ):
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: The proxy username's length is out of range! It must be between 1 \
 and 255 characters long.""",
-            )
-        case TcplProxyValidateError.PROXY_SOCKS5_PASS_LEN_BAD:
-            QMessageBox.warning(
-                parent,
-                tcp_window_title,
-                """\
+        )
+    elif (
+        proxy_validate_error
+        == TcplProxyValidateError.PROXY_SOCKS5_PASS_LEN_BAD
+    ):
+        QMessageBox.warning(
+            parent,
+            tcp_window_title,
+            """\
 <p>ERROR: The proxy password's length is out of range! It must be between 1 \
 and 255 characters long.""",
-            )
+        )
 
 
 def tcp_show_bridge_validate_error(parent: QWidget, bridge_error: str) -> None:

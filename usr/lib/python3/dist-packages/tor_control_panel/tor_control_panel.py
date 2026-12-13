@@ -213,18 +213,17 @@ def main() -> NoReturn:
 
     use_basic_mode: bool = True
     if len(sys.argv) >= 2:
-        match sys.argv[1]:
-            case "--basic":
-                pass
-            case "--expert":
-                use_basic_mode = False
-            case _:
-                print(
-                    f"ERROR: Unrecognized argument '{sys.argv[1]}', use "
-                    + "either '--basic' (default) or '--expert'",
-                    file=sys.stderr,
-                )
-                sys.exit(1)
+        if sys.argv[1] == "--basic":
+            pass
+        elif sys.argv[1] == "--expert":
+            use_basic_mode = False
+        else:
+            print(
+                f"ERROR: Unrecognized argument '{sys.argv[1]}', use "
+                + "either '--basic' (default) or '--expert'",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
     app: QApplication = QApplication(sys.argv)
     app.setDesktopFileName("tor-control-panel-basic")
