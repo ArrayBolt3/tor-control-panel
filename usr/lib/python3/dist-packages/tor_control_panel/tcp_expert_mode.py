@@ -222,6 +222,7 @@ class ExpertModeDialog(QDialog):
 
         self.status_label: QLabel = QLabel()
         self.status_label.setWordWrap(True)
+        self.status_label.setTextFormat(Qt.TextFormat.RichText)
         self.status_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
@@ -438,6 +439,7 @@ class ExpertModeDialog(QDialog):
         self.custom_bridges_help_label: QLabel = QLabel(
             tcp_custom_bridges_help_text
         )
+        self.custom_bridges_help_label.setTextFormat(Qt.TextFormat.RichText)
         self.custom_bridges_help_label.linkActivated.connect(
             functools.partial(tcp_open_link_maybe, parent=self)
         )
@@ -544,6 +546,7 @@ Tor to build new circuits, so future connections might take a different path \
 Isolation</a>.</p>"""
         )
         self.newnym_label.setWordWrap(True)
+        self.newnym_label.setTextFormat(Qt.TextFormat.RichText)
         self.newnym_label.linkActivated.connect(
             functools.partial(tcp_open_link_maybe, parent=self)
         )
@@ -607,6 +610,7 @@ Isolation</a>.</p>"""
 is clicked or when a new log or file is selected.</i>"""
         )
         self.logs_refresh_info_label.setWordWrap(True)
+        self.logs_refresh_info_label.setTextFormat(Qt.TextFormat.RichText)
         self.logs_refresh_layout.addWidget(self.logs_refresh_info_label)
 
         self.logs_refresh_button_layout: QHBoxLayout = QHBoxLayout()
@@ -952,22 +956,28 @@ is clicked or when a new log or file is selected.</i>"""
         Pops up a modal dialog with information about Tor bridges.
         """
 
-        QMessageBox.information(
-            self,
+        censorship_help_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Information,
             tcp_window_title,
             tcp_tor_censorship_help_text,
+            parent=self,
         )
+        censorship_help_box.setTextFormat(Qt.TextFormat.RichText)
+        censorship_help_box.exec()
 
     def show_proxy_help(self) -> None:
         """
         Pops up a modal dialog with information about using proxies with Tor.
         """
 
-        QMessageBox.information(
-            self,
+        proxy_help_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Information,
             tcp_window_title,
             tcp_proxy_help_text,
+            parent=self,
         )
+        proxy_help_box.setTextFormat(Qt.TextFormat.RichText)
+        proxy_help_box.exec()
 
     def restart_tor(self) -> None:
         """
@@ -1238,19 +1248,25 @@ is clicked or when a new log or file is selected.</i>"""
                 ## Signal.NEWNYM exists but pylint can't see it.
                 # pylint: disable=no-member
                 tor_controller.signal(Signal.NEWNYM)
-                QMessageBox.information(
-                    self,
+                newnym_box: QMessageBox = QMessageBox(
+                    QMessageBox.Icon.Information,
                     tcp_window_title,
                     """<p>INFO: NEWNYM message sent to Tor.</p>""",
+                    parent=self,
                 )
+                newnym_box.setTextFormat(Qt.TextFormat.RichText)
+                newnym_box.exec()
         except Exception as e:
-            QMessageBox.warning(
-                self,
+            newnym_error_box: QMessageBox = QMessageBox(
+                QMessageBox.Icon.Warning,
                 tcp_window_title,
                 f"""\
 <p>ERROR: Could not send NEWNYM message to Tor! Details:</p>
 <blockquote><pre>{sanitize_string(str(e))}</pre></blockquote>""",
+                parent=self,
             )
+            newnym_error_box.setTextFormat(Qt.TextFormat.RichText)
+            newnym_error_box.exec()
 
     def load_logs(self) -> None:
         """
@@ -1264,13 +1280,16 @@ is clicked or when a new log or file is selected.</i>"""
             try:
                 display_text = tcpl_torrc_file.read_text(encoding="utf-8")
             except Exception as e:
-                QMessageBox.warning(
-                    self,
+                torrc_read_error_box: QMessageBox = QMessageBox(
+                    QMessageBox.Icon.Warning,
                     tcp_window_title,
                     f"""\
 <p>ERROR: Could not read '{str(tcpl_torrc_file)}'! Details:</p>
 <blockquote><pre>{sanitize_string(str(e))}</pre></blockquote>""",
+                    parent=self,
                 )
+                torrc_read_error_box.setTextFormat(Qt.TextFormat.RichText)
+                torrc_read_error_box.exec()
         elif self.logs_tor_log_radio_button.isChecked():
             ## We could implement the equivalent of `tail` in Python here, but
             ## just using `tail` is easier and probably faster.
@@ -1281,26 +1300,32 @@ is clicked or when a new log or file is selected.</i>"""
                 encoding="utf-8",
             )
             if tor_log_info.returncode != 0:
-                QMessageBox.warning(
-                    self,
+                tor_log_error_box: QMessageBox = QMessageBox(
+                    QMessageBox.Icon.Warning,
                     tcp_window_title,
                     f"""\
 <p>ERROR: Could not read Tor log! Details:</p>
 <blockquote><pre>{sanitize_string(
     tor_log_info.stdout + tor_log_info.stderr
 )}</pre></blockquote>""",
+                    parent=self,
                 )
+                tor_log_error_box.setTextFormat(Qt.TextFormat.RichText)
+                tor_log_error_box.exec()
                 return
             display_text = tor_log_info.stdout
         elif self.logs_systemd_journal_radio_button.isChecked():
             display_text = tcp_get_tor_journal_logs(self)
         else:
-            QMessageBox.warning(
-                self,
+            no_radio_box: QMessageBox = QMessageBox(
+                QMessageBox.Icon.Warning,
                 tcp_window_title,
                 """\
 <p>ERROR: No Tor log radio button is checked! Please report this bug!</p>""",
+                parent=self,
             )
+            no_radio_box.setTextFormat(Qt.TextFormat.RichText)
+            no_radio_box.exec()
 
         if display_text is not None:
             self.logs_text_edit.setPlainText(display_text)

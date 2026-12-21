@@ -7,6 +7,7 @@
 Handles startup and allows switching between basic and expert modes.
 """
 
+import html
 import os
 import signal
 import sys
@@ -19,6 +20,7 @@ from guimessages.check_display import exit_if_no_gui
 
 from PyQt6.QtCore import (
     pyqtSignal,
+    Qt,
     QObject,
     QRect,
     QThread,
@@ -155,13 +157,17 @@ class AppInitManager(QObject):
             self.cleanup_splash_and_checker()
             self.init_done = True
 
-        if self.use_basic_mode:
-            self.main_window = BasicModeDialog()
-        else:
-            self.main_window = ExpertModeDialog()
-        self.main_window.finished.connect(QApplication.quit)
-        self.main_window.switchMode.connect(self.switch_ui)
-        self.main_window.show()
+        # Assign through an explicitly-typed local: an if/else that stores a
+        # different QDialog subclass in each branch makes mypy join them, and
+        # their shared base (QDialog) is invisible without Qt stubs, so the join
+        # collapses to object and the custom switchMode signal is lost.
+        main_window: BasicModeDialog | ExpertModeDialog = (
+            BasicModeDialog() if self.use_basic_mode else ExpertModeDialog()
+        )
+        self.main_window = main_window
+        main_window.finished.connect(QApplication.quit)
+        main_window.switchMode.connect(self.switch_ui)
+        main_window.show()
 
     def switch_ui(self) -> None:
         """
@@ -181,13 +187,16 @@ class AppInitManager(QObject):
         """
 
         self.cleanup_splash_and_checker()
-        QMessageBox.critical(
-            None,
+        error_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Critical,
             tcp_window_title,
             f"""\
 <p>ERROR: Tor config is not sane! Details:</p>
-<blockquote><pre>{error_msg}</pre></blockquote>""",
+<blockquote><pre>{html.escape(error_msg)}</pre></blockquote>""",
+            parent=None,
         )
+        error_box.setTextFormat(Qt.TextFormat.RichText)
+        error_box.exec()
         sys.exit(1)
 
 

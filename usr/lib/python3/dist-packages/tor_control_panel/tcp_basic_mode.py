@@ -11,6 +11,7 @@ The basic mode of Tor Control Panel.
 
 import os
 import re
+import html
 import functools
 import subprocess
 import select
@@ -417,6 +418,7 @@ class BasicModePage(QWidget):
         ## the code :)
         self.page_title: str = "UNDEFINED, please report this bug!"
         self.header_label: QLabel = QLabel()
+        self.header_label.setTextFormat(Qt.TextFormat.RichText)
 
         self.separator_line: QFrame = QFrame()
         self.separator_line.setFrameStyle(
@@ -538,6 +540,7 @@ censorship.</p>
 Expert Mode" button below. Otherwise, click "Continue".</p>"""
         )
         self.welcome_text_label.setWordWrap(True)
+        self.welcome_text_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.welcome_text_label)
 
         ## These widgets are made unconditionally so there is no risk of them
@@ -556,6 +559,7 @@ button below. This will make Tor Control Panel delete any existing proxy
 settings when saving Tor configuration later.</p>"""
         )
         self.proxy_warning_label.setWordWrap(True)
+        self.proxy_warning_label.setTextFormat(Qt.TextFormat.RichText)
         self.clear_proxy_settings_layout: QHBoxLayout = QHBoxLayout()
         self.clear_proxy_settings_button: QPushButton = QPushButton(
             QIcon.fromTheme("edit-clear"), " Forget Proxy Settings"
@@ -619,6 +623,7 @@ class ConnectCheckTorConnectedPage(BasicModePage):
 anything else to configure Tor. Click "Exit" below to exit this wizard.</p>"""
         )
         self.already_connected_label.setWordWrap(True)
+        self.already_connected_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.already_connected_label)
 
         self.tor_journal_log_str: str = tcp_get_tor_journal_logs(self)
@@ -684,6 +689,7 @@ your system is connected to the Internet, you can check now. If you know the
 system has a working Internet connection, you can skip this step.</p>"""
         )
         self.connection_needed_label.setWordWrap(True)
+        self.connection_needed_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.connection_needed_label)
 
         self.technical_details_label: QLabel = QLabel(
@@ -692,6 +698,7 @@ system has a working Internet connection, you can skip this step.</p>"""
 servers can be reached. No sensitive data will be sent in the process."""
         )
         self.technical_details_label.setWordWrap(True)
+        self.technical_details_label.setTextFormat(Qt.TextFormat.RichText)
         self.technical_details_expander: ExpanderWidget = ExpanderWidget(
             "Technical details", self.technical_details_label
         )
@@ -701,6 +708,7 @@ servers can be reached. No sensitive data will be sent in the process."""
             "<p>Check for Internet connectivity?</p>"
         )
         self.offer_check_label.setWordWrap(True)
+        self.offer_check_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.offer_check_label)
 
         self.check_progress_bar: QProgressBar = QProgressBar()
@@ -776,6 +784,7 @@ class InternetConnectionFoundPage(BasicModePage):
 to proceed.</p>"""
         )
         self.connection_found_label.setWordWrap(True)
+        self.connection_found_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.connection_found_label)
         self.widget_layout.addStretch()
 
@@ -813,6 +822,7 @@ causes:</p>
 "Internet Connection Check" page.</p>"""
         )
         self.no_detect_label.setWordWrap(True)
+        self.no_detect_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.no_detect_label)
 
         self.proxy_config_label: QLabel = QLabel(
@@ -826,6 +836,7 @@ configure a proxy unless you are absolutely sure you need to and know for
 certain the details of your network's proxy."""
         )
         self.proxy_config_label.setWordWrap(True)
+        self.proxy_config_label.setTextFormat(Qt.TextFormat.RichText)
         self.proxy_config_label.linkActivated.connect(self.proxy_config_click)
         self.advanced_options_expander: ExpanderWidget = ExpanderWidget(
             "Advanced Options (not recommended)", self.proxy_config_label
@@ -870,6 +881,7 @@ anti-censorship tool. If neither is true, you <b>must not</b> configure a
 proxy. <b>Click "Back" now unless you know what you are doing.</b></p>"""
         )
         self.warning_label.setWordWrap(True)
+        self.warning_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.warning_label)
 
         self.proxy_type_layout: QHBoxLayout = QHBoxLayout()
@@ -915,6 +927,7 @@ proxy. <b>Click "Back" now unless you know what you are doing.</b></p>"""
 step.</p>"""
         )
         self.continue_label.setWordWrap(True)
+        self.continue_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.continue_label)
         self.widget_layout.addStretch()
 
@@ -982,6 +995,7 @@ class SelectScenarioPage(BasicModePage):
 corresponding button.</p>"""
         )
         self.select_scenario_label.setWordWrap(True)
+        self.select_scenario_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.select_scenario_label)
 
         self.connect_now_button: QPushButton = QPushButton(
@@ -1033,6 +1047,7 @@ configure a proxy just because you cannot get bridges to work.</p>
 """
         )
         self.proxy_config_label.setWordWrap(True)
+        self.proxy_config_label.setTextFormat(Qt.TextFormat.RichText)
         self.proxy_config_label.linkActivated.connect(self.proxy_config_click)
         self.advanced_options_expander: ExpanderWidget = ExpanderWidget(
             "Advanced Options (not recommended)", self.proxy_config_label
@@ -1057,6 +1072,7 @@ configure a proxy just because you cannot get bridges to work.</p>
         frame_layout: QVBoxLayout = QVBoxLayout()
         frame_label: QLabel = QLabel(label_text)
         frame_label.setWordWrap(True)
+        frame_label.setTextFormat(Qt.TextFormat.RichText)
         frame_layout.addWidget(frame_label)
         frame_button_layout: QHBoxLayout = QHBoxLayout()
         frame_button_layout.addStretch()
@@ -1095,20 +1111,22 @@ class ReadyToConnectPage(BasicModePage):
         bridge_info_str: str = "No bridges will be used."
         if len(tor_conf_info.bridge_type_set) == 1:
             bridge_info_str = f"""<b>{
-tcpl_bridge_name_dict[
+html.escape(tcpl_bridge_name_dict[
     list(tor_conf_info.bridge_type_set)[0]
-]}</b> bridges will be used."""
+])}</b> bridges will be used."""
         elif len(tor_conf_info.bridge_type_set) > 1:
             bridge_info_str = "<b>Multiple bridge types</b> will be used."
         proxy_info_str: str = "No proxy will be used."
         if tor_conf_info.proxy_type is not None:
             if tor_conf_info.proxy_type == tcpl_proxy_type_http_str:
                 proxy_info_str = (
-                    f"An <b>{tor_conf_info.proxy_type}</b> proxy will be used."
+                    f"An <b>{html.escape(tor_conf_info.proxy_type)}</b> "
+                    + "proxy will be used."
                 )
             else:
                 proxy_info_str = (
-                    f"A <b>{tor_conf_info.proxy_type}</b> proxy will be used."
+                    f"A <b>{html.escape(tor_conf_info.proxy_type)}</b> "
+                    + "proxy will be used."
                 )
 
         ## Qt mangles spacing between some of the list items for unknown
@@ -1136,6 +1154,7 @@ tcpl_bridge_name_dict[
 </ul>"""
         )
         self.connect_info_label.setWordWrap(True)
+        self.connect_info_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.connect_info_label)
 
         self.torrc_view_widget: QPlainTextEdit = QPlainTextEdit(
@@ -1213,6 +1232,7 @@ href="https://www.whonix.org/wiki/Hide_Tor_from_your_Internet_Service_Provider"
 <p>Select the type of Tor bridges to use.</p>"""
         )
         self.configure_bridges_label.setWordWrap(True)
+        self.configure_bridges_label.setTextFormat(Qt.TextFormat.RichText)
         self.configure_bridges_label.linkActivated.connect(
             functools.partial(tcp_open_link_maybe, parent=self)
         )
@@ -1323,6 +1343,7 @@ and Webtunnel are completely unusable and Meek is too slow.</p>""",
         bridge_layout: QVBoxLayout = QVBoxLayout()
         bridge_label: QLabel = QLabel(label_text)
         bridge_label.setWordWrap(True)
+        bridge_label.setTextFormat(Qt.TextFormat.RichText)
         bridge_layout.addWidget(bridge_label)
         button_layout: QHBoxLayout = QHBoxLayout()
         button_layout.addStretch()
@@ -1367,6 +1388,7 @@ info from the Tor Project:</p>
 """
         )
         self.top_label.setWordWrap(True)
+        self.top_label.setTextFormat(Qt.TextFormat.RichText)
         self.contents_layout.addWidget(self.top_label)
 
         self.bridgesdb_label: QLabel = QLabel(
@@ -1375,13 +1397,15 @@ info from the Tor Project:</p>
 <li>Open a web browser, and visit <a href="https://bridges.torproject.org"
   >https://bridges.torproject.org</a>.</li>
 <li>Click the "Get Bridges" button underneath "Step 2".</li>
-<li>Under "Do you need a pluggable transport?", select "{bridge_type}".</li>
+<li>Under "Do you need a pluggable transport?", select \
+"{html.escape(bridge_type)}".</li>
 <li>Click "Get Bridges".</li>
 <li>Copy the bridge configuration info you are given, and paste it into the
   text box below.</li>
 </ol>"""
         )
         self.bridgesdb_label.setWordWrap(True)
+        self.bridgesdb_label.setTextFormat(Qt.TextFormat.RichText)
         self.bridgesdb_label.linkActivated.connect(tcp_open_link_maybe)
         self.bridgesdb_expander: ExpanderWidget = ExpanderWidget(
             "Get bridge info from a web page (easiest)",
@@ -1405,6 +1429,7 @@ info from the Tor Project:</p>
 </ol>"""
         )
         self.bridges_email_label.setWordWrap(True)
+        self.bridges_email_label.setTextFormat(Qt.TextFormat.RichText)
         self.bridges_email_expander: ExpanderWidget = ExpanderWidget(
             "Get bridge info via email", self.bridges_email_label
         )
@@ -1416,6 +1441,7 @@ info from the Tor Project:</p>
 "Continue".</p>"""
         )
         self.bottom_label.setWordWrap(True)
+        self.bottom_label.setTextFormat(Qt.TextFormat.RichText)
         self.contents_layout.addWidget(self.bottom_label)
 
         self.bridge_lines_edit: QPlainTextEdit = QPlainTextEdit()
@@ -1475,6 +1501,7 @@ Whonix-Gateway or Whonix-Workstation.</p>
 page. Otherwise, click "Exit" to exit the wizard.</p>"""
         )
         self.tor_disabled_label.setWordWrap(True)
+        self.tor_disabled_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.tor_disabled_label)
         self.widget_layout.addStretch()
 
@@ -1582,6 +1609,7 @@ class ConnectingToTorPage(BasicModePage):
         self.timer_info_layout.addWidget(self.timer_info_separator, 0, 1, 2, 1)
 
         self.tor_blocked_label: QLabel = QLabel()
+        self.tor_blocked_label.setTextFormat(Qt.TextFormat.RichText)
         self.timer_info_layout.addWidget(self.tor_blocked_label, 0, 2, 1, 1)
         self.status_widget_layout.addLayout(self.timer_info_layout)
         self.status_widget.setLayout(self.status_widget_layout)
@@ -1593,6 +1621,7 @@ class ConnectingToTorPage(BasicModePage):
 
         self.guidance_label: QLabel = QLabel()
         self.guidance_label.setWordWrap(True)
+        self.guidance_label.setTextFormat(Qt.TextFormat.RichText)
         self.widget_layout.addWidget(self.guidance_label)
 
         self.fixup_button_layout: QHBoxLayout = QHBoxLayout()
@@ -2310,13 +2339,16 @@ class BasicModeDialog(QDialog):
 
         ## TODO: Maybe just integrate this into the connection absence UI?
         if network_check_error != "":
-            QMessageBox.warning(
-                self,
+            network_check_box: QMessageBox = QMessageBox(
+                QMessageBox.Icon.Warning,
                 tcp_window_title,
                 f"""\
 <p>WARNING: Internet connection check failed. Details:</p>
 <blockquote><pre>{sanitize_string(network_check_error)}</pre></blockquote>""",
+                parent=self,
             )
+            network_check_box.setTextFormat(Qt.TextFormat.RichText)
+            network_check_box.exec()
 
         no_connection_page: NoInternetConnectionPage = (
             NoInternetConnectionPage()
