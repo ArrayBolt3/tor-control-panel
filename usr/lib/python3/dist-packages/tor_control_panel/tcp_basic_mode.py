@@ -117,7 +117,7 @@ class InternetConnectionChecker(QObject):
     connectionPresent = pyqtSignal()
     connectionAbsent = pyqtSignal(str)
 
-    # pylint: disable=too-many-branches
+    # pylint: disable=too-many-branches, too-many-statements
     def run(self) -> None:
         """
         Core function, launched by thread.
@@ -150,8 +150,6 @@ class InternetConnectionChecker(QObject):
                 )
                 return
 
-        dns_restore_failed: bool = False
-        dns_restore_error: str = ""
         try:
             network_test_exec_obj: subprocess.Popen[str] = (
                 tcpl_run_privileged_task_async("tcp-network-test")
@@ -202,27 +200,11 @@ class InternetConnectionChecker(QObject):
             ):
                 internet_connection_found = True
         finally:
-            ## Always restore the DNS state, even if the test above raised;
-            ## otherwise temporary clearnet DNS is left enabled on the Gateway.
             if not clearnet_dns_already_enabled:
-                dns_remove_info: subprocess.CompletedProcess[str] = (
-                    tcpl_run_privileged_task_sync("anon-dns-remove")
-                )
-                if dns_remove_info.returncode != 0:
-                    ## Key off the return code, not the message: a nonzero exit
-                    ## with empty output (signal kill, silent failure) must not
-                    ## read as success.
-                    dns_restore_failed = True
-                    dns_restore_error = (
-                        dns_remove_info.stdout + dns_remove_info.stderr
-                        or "anon-dns-remove failed with no output"
-                    )
+                ## Best-effort, by design.
+                tcpl_run_privileged_task_sync("anon-dns-remove")
 
-        if dns_restore_failed:
-            ## Clearnet DNS could not be restored; report as a failure so the
-            ## user is not left with clearnet DNS silently enabled.
-            self.connectionAbsent.emit(dns_restore_error)
-        elif internet_connection_found:
+        if internet_connection_found:
             self.connectionPresent.emit()
         else:
             self.connectionAbsent.emit(network_check_error)
@@ -1397,8 +1379,8 @@ info from the Tor Project:</p>
 <li>Open a web browser, and visit <a href="https://bridges.torproject.org"
   >https://bridges.torproject.org</a>.</li>
 <li>Click the "Get Bridges" button underneath "Step 2".</li>
-<li>Under "Do you need a pluggable transport?", select \
-"{html.escape(bridge_type)}".</li>
+<li>Under "Do you need a pluggable transport?", select
+  "{html.escape(bridge_type)}".</li>
 <li>Click "Get Bridges".</li>
 <li>Copy the bridge configuration info you are given, and paste it into the
   text box below.</li>

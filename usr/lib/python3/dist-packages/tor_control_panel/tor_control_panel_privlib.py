@@ -301,7 +301,7 @@ class TcpProxyConfigWidget(QWidget):
                 QMessageBox.Icon.Warning,
                 tcp_window_title,
                 f"""\
-<p>ERROR: Proxy type '{html.escape(self.proxy_type)}' could not be handled! \
+<p>ERROR: Proxy type '{html.escape(self.proxy_type)}' could not be handled!
 Please report this bug!</p>""",
                 parent=self,
             )

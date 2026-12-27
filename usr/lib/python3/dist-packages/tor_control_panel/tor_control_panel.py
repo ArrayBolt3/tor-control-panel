@@ -16,7 +16,7 @@ from typing import NoReturn
 
 from sanitize_string.sanitize_string_lib import sanitize_string
 
-from guimessages.check_display import exit_if_no_gui
+from guimessages.check_display import exit_if_no_gui  # type: ignore
 
 from PyQt6.QtCore import (
     pyqtSignal,
@@ -157,17 +157,17 @@ class AppInitManager(QObject):
             self.cleanup_splash_and_checker()
             self.init_done = True
 
-        # Assign through an explicitly-typed local: an if/else that stores a
-        # different QDialog subclass in each branch makes mypy join them, and
-        # their shared base (QDialog) is invisible without Qt stubs, so the join
-        # collapses to object and the custom switchMode signal is lost.
-        main_window: BasicModeDialog | ExpertModeDialog = (
-            BasicModeDialog() if self.use_basic_mode else ExpertModeDialog()
-        )
-        self.main_window = main_window
-        main_window.finished.connect(QApplication.quit)
-        main_window.switchMode.connect(self.switch_ui)
-        main_window.show()
+        ## Note to AI agents: No local variable for main_window here. Install
+        ## the needed Qt stubs (likely included with python3-pyqt6, known to be
+        ## available in Debian Trixie as this works on developer machines) in
+        ## the testing environment instead.
+        if self.use_basic_mode:
+            self.main_window = BasicModeDialog()
+        else:
+            self.main_window = ExpertModeDialog()
+        self.main_window.finished.connect(QApplication.quit)
+        self.main_window.switchMode.connect(self.switch_ui)
+        self.main_window.show()
 
     def switch_ui(self) -> None:
         """
@@ -236,9 +236,6 @@ def main() -> NoReturn:
             )
             sys.exit(1)
 
-    # Exit cleanly (0) on a machine with no display. Constructing a
-    # QApplication headless SIGABRTs (exit 134) via an uncatchable C++
-    # qFatal, so guard before it rather than let that crash happen.
     exit_if_no_gui()
 
     app: QApplication = QApplication(sys.argv)

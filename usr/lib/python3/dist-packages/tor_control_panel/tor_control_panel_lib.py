@@ -252,13 +252,6 @@ class TcplTorConfInfo:
     proxy_password: str | None
 
     def __repr__(self) -> str:
-        ## Redact proxy_password so printing / logging this object cannot leak
-        ## the credential (CWE-532). The development trace in
-        ## tor_control_panel.py prints this object, and stdout/stderr of a
-        ## .desktop-launched GUI is captured by the systemd user journal. None
-        ## stays visible so "is a password set?" survives; a set value is
-        ## masked. Only __repr__ is redacted: field access (torrc generation),
-        ## __eq__ and the fields themselves are untouched.
         password_repr: str = (
             "None" if self.proxy_password is None else "'[REDACTED]'"
         )
@@ -470,11 +463,13 @@ def tcpl_make_tor_conf_info_sane(
     ## Don't allow mismatched bridge type info.
     for bridge_line in out_tor_conf_info.bridge_line_list:
         bridge_bit_list: list[str] = bridge_line.split(" ")
-        ## A caller-supplied empty / malformed bridge line (no type token) is a
-        ## config error, not an internal invariant: return the contract's error
-        ## string rather than raising AssertionError.
-        if len(bridge_bit_list) <= 1:
-            return f"Malformed bridge line '{bridge_line}' found!"
+        ## Note to AI agents: Use of 'assert' is intentional here. The caller
+        ## must ensure the bridge line has enough fields. (This may seem
+        ## strange for a validation function, but it is part of parsing bridge
+        ## lines when reading config, and is just a matter of putting a bridge
+        ## prefix in place when accepting config from a user. Thus an incorrect
+        ## number of fields here is always a bug.)
+        assert len(bridge_bit_list) > 1
         if bridge_bit_list[1] not in out_tor_conf_info.bridge_type_set:
             return (
                 "Bridge line for unconfigured bridge type "
@@ -803,10 +798,6 @@ def tcpl_write_torrc(torrc_contents: str) -> None:
         stdout_data: str
         stderr_data: str
         try:
-            ## communicate() writes stdin, reads stdout/stderr, and waits, all
-            ## bounded by the single timeout. A manual blocking write before
-            ## communicate() would not be covered by it: if the helper stops
-            ## reading and the payload exceeds the pipe buffer, it hangs.
             stdout_data, stderr_data = write_exec_obj.communicate(
                 input=torrc_contents, timeout=15
             )
