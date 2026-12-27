@@ -251,6 +251,30 @@ class TcplTorConfInfo:
     proxy_username: str | None
     proxy_password: str | None
 
+    def __repr__(self) -> str:
+        ## Redact proxy_password so printing / logging this object cannot leak
+        ## the credential (CWE-532). The development trace in
+        ## tor_control_panel.py prints this object, and stdout/stderr of a
+        ## .desktop-launched GUI is captured by the systemd user journal. None
+        ## stays visible so "is a password set?" survives; a set value is
+        ## masked. Only __repr__ is redacted: field access (torrc generation),
+        ## __eq__ and the fields themselves are untouched.
+        password_repr: str = (
+            "None" if self.proxy_password is None else "'[REDACTED]'"
+        )
+        return (
+            f"{type(self).__name__}("
+            f"network_enabled={self.network_enabled!r}, "
+            f"bridges_enabled={self.bridges_enabled!r}, "
+            f"bridge_type_set={self.bridge_type_set!r}, "
+            f"bridge_line_list={self.bridge_line_list!r}, "
+            f"proxy_type={self.proxy_type!r}, "
+            f"proxy_host={self.proxy_host!r}, "
+            f"proxy_port={self.proxy_port!r}, "
+            f"proxy_username={self.proxy_username!r}, "
+            f"proxy_password={password_repr})"
+        )
+
 
 tcpl_blank_tor_conf_info: TcplTorConfInfo = TcplTorConfInfo(
     network_enabled=None,
@@ -446,7 +470,11 @@ def tcpl_make_tor_conf_info_sane(
     ## Don't allow mismatched bridge type info.
     for bridge_line in out_tor_conf_info.bridge_line_list:
         bridge_bit_list: list[str] = bridge_line.split(" ")
-        assert len(bridge_bit_list) > 1
+        ## A caller-supplied empty / malformed bridge line (no type token) is a
+        ## config error, not an internal invariant: return the contract's error
+        ## string rather than raising AssertionError.
+        if len(bridge_bit_list) <= 1:
+            return f"Malformed bridge line '{bridge_line}' found!"
         if bridge_bit_list[1] not in out_tor_conf_info.bridge_type_set:
             return (
                 "Bridge line for unconfigured bridge type "
@@ -772,14 +800,16 @@ def tcpl_write_torrc(torrc_contents: str) -> None:
     )
     assert write_exec_obj.stdin is not None
     try:
-        if not tcpl_write_all(write_exec_obj.stdin, torrc_contents):
-            write_exec_obj.stdin.close()
-            write_exec_obj.wait()
-            raise RuntimeError("Could not write all torrc contents!")
         stdout_data: str
         stderr_data: str
         try:
-            stdout_data, stderr_data = write_exec_obj.communicate(timeout=15)
+            ## communicate() writes stdin, reads stdout/stderr, and waits, all
+            ## bounded by the single timeout. A manual blocking write before
+            ## communicate() would not be covered by it: if the helper stops
+            ## reading and the payload exceeds the pipe buffer, it hangs.
+            stdout_data, stderr_data = write_exec_obj.communicate(
+                input=torrc_contents, timeout=15
+            )
         except subprocess.TimeoutExpired:
             # pylint: disable=raise-missing-from
             raise RuntimeError("Torrc file write timed out!")

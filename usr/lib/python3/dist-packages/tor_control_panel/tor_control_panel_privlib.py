@@ -12,6 +12,7 @@ not useful outside of Tor Control Panel itself. Shared Qt code belongs here.
 
 import sys
 import copy
+import html
 import time
 import subprocess
 from pathlib import Path
@@ -296,13 +297,16 @@ class TcpProxyConfigWidget(QWidget):
                 self.proxy_pass_line_edit, placeholder_text
             )
         else:
-            QMessageBox.warning(
-                self,
+            proxy_type_box: QMessageBox = QMessageBox(
+                QMessageBox.Icon.Warning,
                 tcp_window_title,
                 f"""\
-<p>ERROR: Proxy type '{self.proxy_type}' could not be handled! Please report
-this bug!</p>""",
+<p>ERROR: Proxy type '{html.escape(self.proxy_type)}' could not be handled! \
+Please report this bug!</p>""",
+                parent=self,
             )
+            proxy_type_box.setTextFormat(Qt.TextFormat.RichText)
+            proxy_type_box.exec()
             sys.exit(1)
 
 
@@ -574,13 +578,16 @@ def tcp_parse_torrc(parent: QWidget) -> TcplTorConfInfo:
     if isinstance(tmp_tor_conf_info, TcplTorConfInfo):
         return tmp_tor_conf_info
 
-    QMessageBox.warning(
-        parent,
+    parse_error_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
         tcp_window_title,
         f"""\
 <p>WARNING: Tor configuration could not be loaded! Details:</p>
-<blockquote><pre>{tmp_tor_conf_info}</pre></blockquote>""",
+<blockquote><pre>{html.escape(tmp_tor_conf_info)}</pre></blockquote>""",
+        parent=parent,
     )
+    parse_error_box.setTextFormat(Qt.TextFormat.RichText)
+    parse_error_box.exec()
     return copy.deepcopy(tcpl_blank_tor_conf_info)
 
 
@@ -589,13 +596,16 @@ def tcp_show_tor_restart_error(parent: QWidget, error_str: str) -> None:
     Shows an error when Tor fails to restart.
     """
 
-    QMessageBox.warning(
-        parent,
+    restart_error_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
         tcp_window_title,
         f"""\
 <p>ERROR: Could not restart Tor! Details:</p>
 <blockquote><pre>{sanitize_string(error_str)}</pre></blockquote>""",
+        parent=parent,
     )
+    restart_error_box.setTextFormat(Qt.TextFormat.RichText)
+    restart_error_box.exec()
 
 
 def tcp_stop_tor(parent: QWidget) -> bool:
@@ -608,13 +618,16 @@ def tcp_stop_tor(parent: QWidget) -> bool:
     )
     if tor_stop_info.returncode != 0:
         tor_stop_log: str = tor_stop_info.stdout + tor_stop_info.stderr
-        QMessageBox.warning(
-            parent,
+        stop_error_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Warning,
             tcp_window_title,
             f"""\
 <p>ERROR: Could not stop Tor! Details:</p>
 <blockquote><pre>{sanitize_string(tor_stop_log)}</pre></blockquote>""",
+            parent=parent,
         )
+        stop_error_box.setTextFormat(Qt.TextFormat.RichText)
+        stop_error_box.exec()
         return False
     return True
 
@@ -629,15 +642,18 @@ def tcp_get_tor_journal_logs(parent: QWidget) -> str:
         tcpl_run_privileged_task_sync("tor-control-panel-read-tor-default-log")
     )
     if tor_journal_info.returncode != 0:
-        QMessageBox.warning(
-            parent,
+        journal_error_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Warning,
             tcp_window_title,
             f"""\
 <p>ERROR: Could not get Tor-related journal logs! Details:</p>
 <blockquote><pre>{sanitize_string(
     tor_journal_info.stdout + tor_journal_info.stderr
 )}</pre></blockquote>""",
+            parent=parent,
         )
+        journal_error_box.setTextFormat(Qt.TextFormat.RichText)
+        journal_error_box.exec()
         return ""
     return tor_journal_info.stdout
 
@@ -649,88 +665,65 @@ def tcp_show_proxy_validate_error(
     Displays an error message for a proxy configuration issue.
     """
 
+    error_text: str | None = None
     if proxy_validate_error == TcplProxyValidateError.PROXY_MISSING_HOST:
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: Proxy use was enabled, but no proxy server was specified in the \
-'Host' field!</p>""",
-        )
+'Host' field!</p>"""
     elif proxy_validate_error == TcplProxyValidateError.PROXY_INVALID_HOST:
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            "<p>ERROR: The specified proxy hostname is invalid!</p>",
-        )
+        error_text = "<p>ERROR: The specified proxy hostname is invalid!</p>"
     elif proxy_validate_error == TcplProxyValidateError.PROXY_PORT_NOT_INTEGER:
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: The proxy port specified in the 'Port' field is not an \
-integer!</p>""",
-        )
+integer!</p>"""
     elif proxy_validate_error == TcplProxyValidateError.PROXY_PORT_OUT_OF_RANGE:
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: The proxy port specified in the 'Port' field is out of range! It \
-must be between 1 and 65535 inclusive.</p>""",
-        )
+must be between 1 and 65535 inclusive.</p>"""
     elif proxy_validate_error == TcplProxyValidateError.PROXY_DOES_NOT_SUPPORT_AUTH:
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: The specified proxy type does not support authentication! Please \
-clear the 'User' and 'Pass' fields and try again.</p>""",
-        )
+clear the 'User' and 'Pass' fields and try again.</p>"""
     elif (
         proxy_validate_error
         == TcplProxyValidateError.PROXY_SOCKS5_USER_WITHOUT_PASS
     ):
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            f"""\
+        error_text = f"""\
 <p>ERROR: A proxy username was provided, but no password!
-{tcpl_proxy_type_socks5_str} requires both when authenticating.""",
-        )
+{tcpl_proxy_type_socks5_str} requires both when authenticating."""
     elif (
         proxy_validate_error
         == TcplProxyValidateError.PROXY_SOCKS5_PASS_WITHOUT_USER
     ):
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            f"""\
+        error_text = f"""\
 <p>ERROR: A proxy password was provided, but no username!
-{tcpl_proxy_type_socks5_str} requires both when authenticating.""",
-        )
+{tcpl_proxy_type_socks5_str} requires both when authenticating."""
     elif (
         proxy_validate_error
         == TcplProxyValidateError.PROXY_SOCKS5_USER_LEN_BAD
     ):
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: The proxy username's length is out of range! It must be between 1 \
-and 255 characters long.""",
-        )
+and 255 characters long."""
     elif (
         proxy_validate_error
         == TcplProxyValidateError.PROXY_SOCKS5_PASS_LEN_BAD
     ):
-        QMessageBox.warning(
-            parent,
-            tcp_window_title,
-            """\
+        error_text = """\
 <p>ERROR: The proxy password's length is out of range! It must be between 1 \
-and 255 characters long.""",
-        )
+and 255 characters long."""
+
+    if error_text is None:
+        return
+
+    proxy_validate_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
+        tcp_window_title,
+        error_text,
+        parent=parent,
+    )
+    proxy_validate_box.setTextFormat(Qt.TextFormat.RichText)
+    proxy_validate_box.exec()
 
 
 def tcp_show_bridge_validate_error(parent: QWidget, bridge_error: str) -> None:
@@ -738,13 +731,16 @@ def tcp_show_bridge_validate_error(parent: QWidget, bridge_error: str) -> None:
     Displays an error message for a bridge configuration issue.
     """
 
-    QMessageBox.warning(
-        parent,
+    bridge_error_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
         tcp_window_title,
         f"""\
 <p>ERROR: Custom bridge configuration is invalid! Details:</p>
-<blockquote><pre>{bridge_error}</pre></blockquote>""",
+<blockquote><pre>{html.escape(bridge_error)}</pre></blockquote>""",
+        parent=parent,
     )
+    bridge_error_box.setTextFormat(Qt.TextFormat.RichText)
+    bridge_error_box.exec()
 
 
 def tcp_show_torrc_write_error(parent: QWidget, e: Exception) -> None:
@@ -752,13 +748,16 @@ def tcp_show_torrc_write_error(parent: QWidget, e: Exception) -> None:
     Displays an error message when the torrc file cannot be written.
     """
 
-    QMessageBox.warning(
-        parent,
+    torrc_write_error_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
         tcp_window_title,
         f"""\
 <p>ERROR: The Tor configuration file could not be written! Details:</p>
-<blockquote><pre>{str(e)}</pre></blockquote>""",
+<blockquote><pre>{html.escape(str(e))}</pre></blockquote>""",
+        parent=parent,
     )
+    torrc_write_error_box.setTextFormat(Qt.TextFormat.RichText)
+    torrc_write_error_box.exec()
 
 
 def tcp_show_dns_adjust_error(
@@ -769,13 +768,16 @@ def tcp_show_dns_adjust_error(
     adjusted.
     """
 
-    QMessageBox.warning(
-        parent,
+    dns_adjust_box: QMessageBox = QMessageBox(
+        QMessageBox.Icon.Warning,
         tcp_window_title,
         f"""\
 <p>ERROR: Gateway DNS configuration could not be adjusted! Details:</p>
-<blockquote><pre>{dns_adjust_result}</pre></blockquote>""",
+<blockquote><pre>{html.escape(dns_adjust_result)}</pre></blockquote>""",
+        parent=parent,
     )
+    dns_adjust_box.setTextFormat(Qt.TextFormat.RichText)
+    dns_adjust_box.exec()
 
 
 def tcp_create_proxy_type_combo_box() -> QComboBox:
@@ -842,14 +844,17 @@ def tcp_open_link_maybe(link: str, parent: QWidget | None = None) -> None:
     """
 
     if whonix_gw_flag_file.is_file():
-        QMessageBox.information(
-            parent,
+        open_link_box: QMessageBox = QMessageBox(
+            QMessageBox.Icon.Information,
             tcp_window_title,
             f"""\
 <p>INFO: Whonix-Gateway cannot open links. Copy or type the following URL \
 into a web browser on the host or in a Whonix-Workstation machine:</p>
-<b>{link}</b>""",
+<b>{html.escape(link)}</b>""",
+            parent=parent,
         )
+        open_link_box.setTextFormat(Qt.TextFormat.RichText)
+        open_link_box.exec()
     else:
         QDesktopServices.openUrl(QUrl(link))
 
