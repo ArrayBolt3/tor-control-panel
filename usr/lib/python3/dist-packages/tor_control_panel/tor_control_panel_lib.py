@@ -381,6 +381,7 @@ def tcpl_run_privileged_task_async(task_name: str) -> subprocess.Popen[str]:
 
 def tcpl_run_privileged_task_sync(
     task_name: str,
+    timeout: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """
     Runs a privileged task and returns the result.
@@ -391,6 +392,7 @@ def tcpl_run_privileged_task_sync(
         check=False,
         capture_output=True,
         encoding="utf-8",
+        timeout=timeout,
     )
     return completed_process_obj
 
@@ -403,6 +405,8 @@ def tcpl_tor_config_sane() -> tuple[bool, str | None]:
     the output of the tor-config-sane action will be returned.
     """
 
+    ## No timeout by design, this could take a while. A splash screen is
+    ## provided so the user is less likely to get impatient.
     check_proc_result: subprocess.CompletedProcess[str] = (
         tcpl_run_privileged_task_sync("tor-config-sane")
     )
@@ -582,10 +586,7 @@ def tcpl_parse_torrc(
             elif torrc_bit_list[1] == "1":
                 tor_conf_info.bridges_enabled = True
             else:
-                return (
-                    "Unexpected UseBridges value "
-                    + f"'{torrc_bit_list[1]}'!"
-                )
+                return f"Unexpected UseBridges value '{torrc_bit_list[1]}'!"
         elif torrc_bit_list[0] == "ClientTransportPlugin":
             if not len(torrc_bit_list) > 1:
                 return "Insufficient arguments for ClientTransportPlugin!"
@@ -646,8 +647,7 @@ def tcpl_parse_torrc(
         elif torrc_bit_list[0] == "HTTPSProxyAuthenticator":
             if not len(torrc_bit_list) > 1:
                 return (
-                    "Invalid number of arguments for "
-                    + "HTTPSProxyAuthenticator!"
+                    "Invalid number of arguments for HTTPSProxyAuthenticator!"
                 )
             if proxy_auth_type is not None:
                 return (
@@ -657,22 +657,20 @@ def tcpl_parse_torrc(
             auth_info: str = " ".join(torrc_bit_list[1:])
             auth_bit_list: list[str] = auth_info.split(":", maxsplit=1)
             if len(auth_bit_list) != 2:
-                return (
-                    "No password provided to " + "HTTPSProxyAuthenticator!"
-                )
+                return "No password provided to HTTPSProxyAuthenticator!"
             proxy_auth_type = tcpl_proxy_type_http_str
             tor_conf_info.proxy_username = auth_bit_list[0]
             tor_conf_info.proxy_password = auth_bit_list[1]
         elif torrc_bit_list[0] == "Socks5ProxyUsername":
             if not len(torrc_bit_list) > 1:
-                return (
-                    "Invalid number of arguments for "
-                    + "Socks5ProxyUsername!"
-                )
+                return "Invalid number of arguments for Socks5ProxyUsername!"
             ## We have to tolerate proxy_auth_type already being set to
             ## SOCKS5 since Tor uses separate config options for SOCKS5
             ## username and password.
-            if proxy_auth_type is not None and proxy_auth_type != tcpl_proxy_type_socks5_str:
+            if (
+                proxy_auth_type is not None
+                and proxy_auth_type != tcpl_proxy_type_socks5_str
+            ):
                 return (
                     "Proxy authentication configured multiple times, or "
                     + "when inappropriate!"
@@ -683,11 +681,11 @@ def tcpl_parse_torrc(
             tor_conf_info.proxy_username = " ".join(torrc_bit_list[1:])
         elif torrc_bit_list[0] == "Socks5ProxyPassword":
             if not len(torrc_bit_list) > 1:
-                return (
-                    "Invalid number of arguments for "
-                    + "Socks5ProxyPassword!"
-                )
-            if proxy_auth_type is not None and proxy_auth_type != tcpl_proxy_type_socks5_str:
+                return "Invalid number of arguments for Socks5ProxyPassword!"
+            if (
+                proxy_auth_type is not None
+                and proxy_auth_type != tcpl_proxy_type_socks5_str
+            ):
                 return (
                     "Proxy authentication configured multiple times, or "
                     + "when inappropriate!"
@@ -834,10 +832,17 @@ def tcpl_adjust_etc_resolv_conf(bridge_line_list: list[str]) -> str | None:
             break
 
     dns_adjust_info: subprocess.CompletedProcess[str]
-    if do_enable_clearnet_dns:
-        dns_adjust_info = tcpl_run_privileged_task_sync("anon-dns-add")
-    else:
-        dns_adjust_info = tcpl_run_privileged_task_sync("anon-dns-remove")
+    try:
+        if do_enable_clearnet_dns:
+            dns_adjust_info = tcpl_run_privileged_task_sync(
+                "anon-dns-add", timeout=15
+            )
+        else:
+            dns_adjust_info = tcpl_run_privileged_task_sync(
+                "anon-dns-remove", timeout=15
+            )
+    except subprocess.TimeoutExpired:
+        return "DNS adjustment process timed out!"
 
     if dns_adjust_info.returncode == 0:
         return None

@@ -20,7 +20,6 @@ from guimessages.check_display import exit_if_no_gui  # type: ignore
 
 from PyQt6.QtCore import (
     pyqtSignal,
-    Qt,
     QObject,
     QRect,
     QThread,
@@ -39,7 +38,10 @@ from PyQt6.QtWidgets import (
 from .tcp_basic_mode import BasicModeDialog
 from .tcp_expert_mode import ExpertModeDialog
 from .tor_control_panel_lib import tcpl_tor_config_sane
-from .tor_control_panel_privlib import tcp_window_title
+from .tor_control_panel_privlib import (
+    tcp_window_title,
+    tcp_show_message_box,
+)
 
 
 class SplashScreenDialog(QDialog):
@@ -175,6 +177,7 @@ class AppInitManager(QObject):
         """
 
         assert self.main_window is not None
+        self.main_window.cleanup_app()
         self.main_window.hide()
         self.main_window.deleteLater()
         self.use_basic_mode = not self.use_basic_mode
@@ -187,16 +190,14 @@ class AppInitManager(QObject):
         """
 
         self.cleanup_splash_and_checker()
-        error_box: QMessageBox = QMessageBox(
+        tcp_show_message_box(
             QMessageBox.Icon.Critical,
             tcp_window_title,
             f"""\
 <p>ERROR: Tor config is not sane! Details:</p>
 <blockquote><pre>{html.escape(error_msg)}</pre></blockquote>""",
-            parent=None,
+            None,
         )
-        error_box.setTextFormat(Qt.TextFormat.RichText)
-        error_box.exec()
         sys.exit(1)
 
 

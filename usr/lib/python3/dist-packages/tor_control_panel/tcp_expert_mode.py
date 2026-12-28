@@ -92,6 +92,7 @@ from .tor_control_panel_privlib import (
     tcp_load_default_bridges_or_die,
     tcp_show_dns_adjust_error,
     tcp_monospace_font,
+    tcp_show_message_box,
 )
 
 tcp_tor_censorship_help_text: str = """\
@@ -709,6 +710,16 @@ is clicked or when a new log or file is selected.</i>"""
         self.tor_monitor.start_watch()
         ## END Business logic setup }
 
+    def cleanup_app(self) -> None:
+        """
+        Terminates the Tor restart management thread. Called when switching
+        between basic and expert modes.
+        """
+
+        if isinstance(self.tor_restarter_thread, QThread):
+            self.tor_restarter_thread.quit()
+            self.tor_restarter_thread.wait()
+
     def handle_tab_switch(self, index: int) -> None:
         """
         Performs any actions that need to be done when the user switches tabs.
@@ -825,9 +836,7 @@ is clicked or when a new log or file is selected.</i>"""
             self.button_lock_dict[self.restart_tor_button].add(
                 "sync_status_info"
             )
-            self.button_lock_dict[self.stop_tor_button].add(
-                "sync_status_info"
-            )
+            self.button_lock_dict[self.stop_tor_button].add("sync_status_info")
             self.button_lock_dict[self.configure_button].add(
                 "sync_status_info"
             )
@@ -850,14 +859,13 @@ is clicked or when a new log or file is selected.</i>"""
             self.bootstrap_label.setVisible(False)
             self.bootstrap_progress.setVisible(False)
         elif self.tor_status in (
-            TcplTorStatus.STOPPED, TcplTorStatus.DISABLED
+            TcplTorStatus.STOPPED,
+            TcplTorStatus.DISABLED,
         ):
             self.button_lock_dict[self.restart_tor_button].discard(
                 "sync_status_info"
             )
-            self.button_lock_dict[self.stop_tor_button].add(
-                "sync_status_info"
-            )
+            self.button_lock_dict[self.stop_tor_button].add("sync_status_info")
             self.button_lock_dict[self.configure_button].discard(
                 "sync_status_info"
             )
@@ -950,28 +958,24 @@ is clicked or when a new log or file is selected.</i>"""
         Pops up a modal dialog with information about Tor bridges.
         """
 
-        censorship_help_box: QMessageBox = QMessageBox(
+        tcp_show_message_box(
             QMessageBox.Icon.Information,
             tcp_window_title,
             tcp_tor_censorship_help_text,
-            parent=self,
+            self,
         )
-        censorship_help_box.setTextFormat(Qt.TextFormat.RichText)
-        censorship_help_box.exec()
 
     def show_proxy_help(self) -> None:
         """
         Pops up a modal dialog with information about using proxies with Tor.
         """
 
-        proxy_help_box: QMessageBox = QMessageBox(
+        tcp_show_message_box(
             QMessageBox.Icon.Information,
             tcp_window_title,
             tcp_proxy_help_text,
-            parent=self,
+            self,
         )
-        proxy_help_box.setTextFormat(Qt.TextFormat.RichText)
-        proxy_help_box.exec()
 
     def restart_tor(self) -> None:
         """
@@ -1242,25 +1246,21 @@ is clicked or when a new log or file is selected.</i>"""
                 ## Signal.NEWNYM exists but pylint can't see it.
                 # pylint: disable=no-member
                 tor_controller.signal(Signal.NEWNYM)
-                newnym_box: QMessageBox = QMessageBox(
+                tcp_show_message_box(
                     QMessageBox.Icon.Information,
                     tcp_window_title,
                     """<p>INFO: NEWNYM message sent to Tor.</p>""",
-                    parent=self,
+                    self,
                 )
-                newnym_box.setTextFormat(Qt.TextFormat.RichText)
-                newnym_box.exec()
         except Exception as e:
-            newnym_error_box: QMessageBox = QMessageBox(
+            tcp_show_message_box(
                 QMessageBox.Icon.Warning,
                 tcp_window_title,
                 f"""\
 <p>ERROR: Could not send NEWNYM message to Tor! Details:</p>
 <blockquote><pre>{sanitize_string(str(e))}</pre></blockquote>""",
-                parent=self,
+                self,
             )
-            newnym_error_box.setTextFormat(Qt.TextFormat.RichText)
-            newnym_error_box.exec()
 
     def load_logs(self) -> None:
         """
@@ -1274,16 +1274,14 @@ is clicked or when a new log or file is selected.</i>"""
             try:
                 display_text = tcpl_torrc_file.read_text(encoding="utf-8")
             except Exception as e:
-                torrc_read_error_box: QMessageBox = QMessageBox(
+                tcp_show_message_box(
                     QMessageBox.Icon.Warning,
                     tcp_window_title,
                     f"""\
 <p>ERROR: Could not read '{str(tcpl_torrc_file)}'! Details:</p>
 <blockquote><pre>{sanitize_string(str(e))}</pre></blockquote>""",
-                    parent=self,
+                    self,
                 )
-                torrc_read_error_box.setTextFormat(Qt.TextFormat.RichText)
-                torrc_read_error_box.exec()
         elif self.logs_tor_log_radio_button.isChecked():
             ## We could implement the equivalent of `tail` in Python here, but
             ## just using `tail` is easier and probably faster.
@@ -1294,7 +1292,7 @@ is clicked or when a new log or file is selected.</i>"""
                 encoding="utf-8",
             )
             if tor_log_info.returncode != 0:
-                tor_log_error_box: QMessageBox = QMessageBox(
+                tcp_show_message_box(
                     QMessageBox.Icon.Warning,
                     tcp_window_title,
                     f"""\
@@ -1302,24 +1300,20 @@ is clicked or when a new log or file is selected.</i>"""
 <blockquote><pre>{sanitize_string(
     tor_log_info.stdout + tor_log_info.stderr
 )}</pre></blockquote>""",
-                    parent=self,
+                    self,
                 )
-                tor_log_error_box.setTextFormat(Qt.TextFormat.RichText)
-                tor_log_error_box.exec()
                 return
             display_text = tor_log_info.stdout
         elif self.logs_systemd_journal_radio_button.isChecked():
             display_text = tcp_get_tor_journal_logs(self)
         else:
-            no_radio_box: QMessageBox = QMessageBox(
+            tcp_show_message_box(
                 QMessageBox.Icon.Warning,
                 tcp_window_title,
                 """\
 <p>ERROR: No Tor log radio button is checked! Please report this bug!</p>""",
-                parent=self,
+                self,
             )
-            no_radio_box.setTextFormat(Qt.TextFormat.RichText)
-            no_radio_box.exec()
 
         if display_text is not None:
             self.logs_text_edit.setPlainText(display_text)
